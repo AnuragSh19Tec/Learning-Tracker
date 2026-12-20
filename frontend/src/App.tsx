@@ -1,0 +1,32 @@
+import type { ReactNode } from 'react'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { getToken } from './api'
+import { AimSetupPage } from './pages/AimSetupPage'
+import { DashboardPage } from './pages/DashboardPage'
+import { LoginPage } from './pages/LoginPage'
+import { PlanPage } from './pages/PlanPage'
+import { SignupPage } from './pages/SignupPage'
+import './App.css'
+
+function RequireAuth({ children }: { children: ReactNode }) {
+  if (!getToken()) {
+    return <Navigate to="/login" replace />
+  }
+  return children
+}
+
+function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate to={getToken() ? '/dashboard' : '/login'} replace />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/signup" element={<SignupPage />} />
+      <Route path="/dashboard" element={<RequireAuth><DashboardPage /></RequireAuth>} />
+      <Route path="/aims/new" element={<RequireAuth><AimSetupPage /></RequireAuth>} />
+      <Route path="/aims/:aimId/plan" element={<RequireAuth><PlanPage /></RequireAuth>} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}
+
+export default App

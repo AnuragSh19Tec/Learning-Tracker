@@ -6,7 +6,7 @@ A personal study tracker. One learner keeps one active aim, follows a daily plan
 
 | Part | Choice | When |
 |---|---|---|
-| Frontend | React, Vite, TypeScript | First |
+| Frontend | React, Vite, TypeScript | Built with each checkpoint, starting at Checkpoint 1 |
 | Backend | Spring Boot | First |
 | Database | Relational SQL | First |
 | AI | Called from the backend | After the daily loop works |
@@ -16,9 +16,37 @@ The browser talks only to Spring Boot. Scoring, the repeat-or-advance rule, and 
 
 ## Documents
 
+- [Roadmap and checkpoints](docs/ROADMAP.md)
 - [Project plan](docs/PLAN.md)
 - [Flowcharts](docs/FLOWCHARTS.md)
 - [Frontend ideas](docs/FRONTEND-IDEAS.md)
+
+Current stop: Checkpoint 3, aim and study plan. See the roadmap for the done criteria.
+
+Copy `backend/src/main/resources/application-local.properties.example` to `application-local.properties` and set the MySQL password before starting the backend.
+
+## Run the app
+
+Start the backend:
+
+```powershell
+cd backend
+.\mvnw.cmd spring-boot:run
+```
+
+Start the frontend in a second terminal:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`. Sign up or log in, create one aim, review the plan, and confirm it. The dashboard then shows the first topic.
+
+Health check: `http://localhost:8081/api/health`.
+
+The backend uses port 8081 because port 8080 is already in use on this machine.
 
 ## Specification
 

@@ -1,0 +1,2 @@
+spring.datasource.password=your-mysql-password
+app.jwt.secret=replace-with-a-secret-at-least-32-characters

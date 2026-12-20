@@ -1,0 +1,157 @@
+const TOKEN_KEY = 'learning-tracker-token'
+
+export type MeResponse = {
+  id: string
+  name: string
+  email: string
+}
+
+export function getToken() {
+  return localStorage.getItem(TOKEN_KEY)
+}
+
+export function setToken(token: string) {
+  localStorage.setItem(TOKEN_KEY, token)
+}
+
+export function clearToken() {
+  localStorage.removeItem(TOKEN_KEY)
+}
+
+async function readMessage(response: Response) {
+  try {
+    const body = (await response.json()) as { message?: string }
+    return body.message ?? 'Request failed'
+  } catch {
+    return 'Request failed'
+  }
+}
+
+export async function register(name: string, email: string, password: string) {
+  const response = await fetch('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, email, password }),
+  })
+  if (!response.ok) {
+    throw new Error(await readMessage(response))
+  }
+}
+
+export async function login(email: string, password: string) {
+  const response = await fetch('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  })
+  if (!response.ok) {
+    throw new Error(await readMessage(response))
+  }
+  const body = (await response.json()) as { token: string }
+  setToken(body.token)
+}
+
+async function authorized(path: string, init: RequestInit = {}) {
+  const token = getToken()
+  if (!token) {
+    throw new Error('Authentication required')
+  }
+  const headers = new Headers(init.headers)
+  headers.set('Authorization', `Bearer ${token}`)
+  if (init.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
+  const response = await fetch(path, { ...init, headers })
+  if (response.status === 401) {
+    clearToken()
+  }
+  if (!response.ok) {
+    throw new Error(await readMessage(response))
+  }
+  if (response.status === 204) {
+    return null
+  }
+  return response.json()
+}
+
+export type Topic = {
+  order: number
+  title: string
+  minutes: number
+}
+
+export type PlanResponse = {
+  status: string
+  topics: Topic[]
+}
+
+export type ActiveAim = {
+  aimId: string
+  title: string
+  endDate: string
+  dailyMinutes: number
+  status: string
+  planStatus: string | null
+  today: { topic: string; task: string; minutes: number; status: string } | null
+}
+
+export async function fetchActiveAim() {
+  const token = getToken()
+  if (!token) {
+    throw new Error('Authentication required')
+  }
+  const response = await fetch('/api/aims/active', {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (response.status === 404) {
+    return null
+  }
+  if (!response.ok) {
+    throw new Error(await readMessage(response))
+  }
+  return (await response.json()) as ActiveAim
+}
+
+export async function createAim(title: string, endDate: string, dailyMinutes: number) {
+  return (await authorized('/api/aims', {
+    method: 'POST',
+    body: JSON.stringify({ title, endDate, dailyMinutes }),
+  })) as { aimId: string; status: string }
+}
+
+export async function generatePlan(aimId: string) {
+  return (await authorized(`/api/aims/${aimId}/plan`, { method: 'POST' })) as PlanResponse
+}
+
+export async function fetchPlan(aimId: string) {
+  return (await authorized(`/api/aims/${aimId}/plan`)) as PlanResponse
+}
+
+export async function savePlan(aimId: string, topics: Topic[]) {
+  return (await authorized(`/api/aims/${aimId}/plan`, {
+    method: 'PUT',
+    body: JSON.stringify({ topics }),
+  })) as PlanResponse
+}
+
+export async function confirmPlan(aimId: string, topics: Topic[]) {
+  return (await authorized(`/api/aims/${aimId}/plan/confirm`, {
+    method: 'POST',
+    body: JSON.stringify({ topics }),
+  })) as ActiveAim
+}
+
+export async function fetchMe() {
+  const token = getToken()
+  if (!token) {
+    throw new Error('Authentication required')
+  }
+  const response = await fetch('/api/auth/me', {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!response.ok) {
+    clearToken()
+    throw new Error(await readMessage(response))
+  }
+  return (await response.json()) as MeResponse
+}

@@ -1,5 +1,7 @@
 # Learning Tracker plan
 
+The build sequence is in [ROADMAP.md](ROADMAP.md). That roadmap is the checkpoint list. This plan keeps the product rules.
+
 ## Goal
 
 Build a personal Learning Tracker with a React frontend and a Spring Boot backend. The learner sets one study aim, studies one topic a day, answers a short quiz, writes a learning note, and sees the next task. AI is added after that loop works. Python comes after Spring Boot and React.
