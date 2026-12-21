@@ -1,18 +1,33 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { clearToken, fetchActiveAim, fetchMe, type ActiveAim, type MeResponse } from '../api'
+import {
+  clearToken,
+  fetchActiveAim,
+  fetchDashboard,
+  fetchMe,
+  seedWorkedWeek,
+  type ActiveAim,
+  type Dashboard,
+  type MeResponse,
+} from '../api'
 
 export function DashboardPage() {
   const navigate = useNavigate()
   const [me, setMe] = useState<MeResponse | null>(null)
   const [aim, setAim] = useState<ActiveAim | null>(null)
+  const [dashboard, setDashboard] = useState<Dashboard | null>(null)
   const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     Promise.all([fetchMe(), fetchActiveAim()])
-      .then(([account, activeAim]) => {
+      .then(async ([account, activeAim]) => {
         setMe(account)
         setAim(activeAim)
+        if (activeAim?.planStatus === 'CONFIRMED') {
+          setDashboard(await fetchDashboard(activeAim.aimId))
+        }
         setLoaded(true)
       })
       .catch(() => {
@@ -25,13 +40,44 @@ export function DashboardPage() {
     navigate('/login')
   }
 
+  async function loadWorkedWeek() {
+    setBusy(true)
+    setError('')
+    try {
+      const seeded = await seedWorkedWeek()
+      setAim(seeded)
+      setDashboard(await fetchDashboard(seeded.aimId))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load the worked week')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const today = dashboard?.today ?? aim?.today ?? null
+
   return (
     <main className="page">
-      <p className="eyebrow">Checkpoint 4 · Dashboard</p>
+      <p className="eyebrow">Checkpoint 5 · Dashboard</p>
       <h1>Dashboard</h1>
       <p className="lead">
-        {me ? `${me.name}, study today’s topic, then take the quiz and write a note.` : 'Loading your account…'}
+        {me ? `${me.name}, history stays above, and today’s task stays on its own card.` : 'Loading your account…'}
       </p>
+
+      {dashboard && dashboard.history.length > 0 && (
+        <section className="card">
+          <h2>Study history</h2>
+          <ul className="history-list">
+            {dashboard.history.map((day) => (
+              <li key={`${day.date}-${day.topic}-${day.outcome}`}>
+                <span>{day.date}</span>
+                <span>{day.topic}</span>
+                <strong>{day.outcome.toLowerCase()}</strong>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="card">
         <h2>Active aim</h2>
@@ -54,38 +100,76 @@ export function DashboardPage() {
               <dt>Plan</dt>
               <dd>{aim.planStatus ?? 'Not generated'}</dd>
             </div>
+            {dashboard && (
+              <>
+                <div>
+                  <dt>Days left</dt>
+                  <dd>{dashboard.daysLeft}</dd>
+                </div>
+                <div>
+                  <dt>Streak</dt>
+                  <dd>{dashboard.streak}</dd>
+                </div>
+                <div>
+                  <dt>Latest score</dt>
+                  <dd>{dashboard.latestScore ?? 'None yet'}</dd>
+                </div>
+                <div>
+                  <dt>Note result</dt>
+                  <dd>{dashboard.noteResult ?? 'None yet'}</dd>
+                </div>
+              </>
+            )}
           </dl>
         )}
       </section>
 
-      {aim?.today && (
+      {today && (
         <section className="card">
           <h2>Today’s task</h2>
           <dl>
             <div>
               <dt>Topic</dt>
-              <dd>{aim.today.topic}</dd>
+              <dd>{today.topic}</dd>
             </div>
             <div>
               <dt>Task</dt>
-              <dd>{aim.today.task}</dd>
+              <dd>{today.task}</dd>
             </div>
             <div>
               <dt>Status</dt>
-              <dd>{aim.today.status}</dd>
+              <dd>{today.status}</dd>
             </div>
           </dl>
         </section>
       )}
+
+      {dashboard?.progressLine && (
+        <section className="card">
+          <h2>Latest progress line</h2>
+          <p>{dashboard.progressLine}</p>
+        </section>
+      )}
+
+      {error && <p className="status error">{error}</p>}
 
       <div className="actions">
         {!aim && <Link className="button-link" to="/aims/new">Create an aim</Link>}
         {aim && aim.planStatus !== 'CONFIRMED' && (
           <Link className="button-link" to={`/aims/${aim.aimId}/plan`}>Review plan</Link>
         )}
-        {aim && aim.planStatus === 'CONFIRMED' && aim.today?.status === 'PENDING' && (
+        {aim && aim.planStatus === 'CONFIRMED' && today?.status === 'PENDING' && (
           <Link className="button-link" to={`/aims/${aim.aimId}/today`}>Study today</Link>
         )}
+        {aim && aim.planStatus === 'CONFIRMED' && (
+          <>
+            <Link className="button-link" to={`/aims/${aim.aimId}/calendar`}>Calendar</Link>
+            <Link className="button-link" to={`/aims/${aim.aimId}/remaining`}>Topics still left</Link>
+          </>
+        )}
+        <button type="button" className="secondary" onClick={loadWorkedWeek} disabled={busy}>
+          {busy ? 'Loading week…' : 'Load worked week'}
+        </button>
         <button type="button" className="secondary" onClick={exit}>Exit</button>
       </div>
     </main>

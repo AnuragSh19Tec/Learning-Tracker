@@ -4,6 +4,8 @@ import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
@@ -26,6 +28,10 @@ public class Topic {
 	@Column(nullable = false)
 	private int minutes;
 
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 20, columnDefinition = "varchar(20) default 'REMAINING'")
+	private TopicStatus status;
+
 	protected Topic() {
 	}
 
@@ -35,6 +41,7 @@ public class Topic {
 		this.sortOrder = sortOrder;
 		this.title = title;
 		this.minutes = minutes;
+		this.status = TopicStatus.REMAINING;
 	}
 
 	public UUID getId() {
@@ -57,9 +64,17 @@ public class Topic {
 		return minutes;
 	}
 
+	public TopicStatus getStatus() {
+		return status == null ? TopicStatus.REMAINING : status;
+	}
+
 	public void replace(int sortOrder, String title, int minutes) {
 		this.sortOrder = sortOrder;
 		this.title = title;
 		this.minutes = minutes;
+	}
+
+	public void advance() {
+		this.status = TopicStatus.ADVANCED;
 	}
 }

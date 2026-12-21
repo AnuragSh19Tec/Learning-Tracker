@@ -1,6 +1,7 @@
 package com.learningtracker.api;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 public record TodayStudyResponse(
@@ -14,5 +15,6 @@ public record TodayStudyResponse(
 		boolean quizSubmitted,
 		boolean noteSubmitted,
 		String decision,
-		TodayTaskResponse nextTask) {
+		TodayTaskResponse nextTask,
+		List<MissedQuestionResponse> missedQuestions) {
 }

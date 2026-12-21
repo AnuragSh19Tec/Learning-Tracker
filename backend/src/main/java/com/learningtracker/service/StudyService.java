@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.learningtracker.api.MissedQuestionResponse;
 import com.learningtracker.api.NoteRequest;
 import com.learningtracker.api.NoteResponse;
 import com.learningtracker.api.ProgressResponse;
@@ -59,6 +60,7 @@ public class StudyService {
 	private final ProgressDecisionRepository progressDecisionRepository;
 	private final IQuizGenerator quizGenerator;
 	private final INoteReviewer noteReviewer;
+	private final HistoryService historyService;
 
 	public StudyService(
 			UserRepository userRepository,
@@ -71,7 +73,8 @@ public class StudyService {
 			LearningNoteRepository learningNoteRepository,
 			ProgressDecisionRepository progressDecisionRepository,
 			IQuizGenerator quizGenerator,
-			INoteReviewer noteReviewer) {
+			INoteReviewer noteReviewer,
+			HistoryService historyService) {
 		this.userRepository = userRepository;
 		this.aimRepository = aimRepository;
 		this.studyPlanRepository = studyPlanRepository;
@@ -83,11 +86,13 @@ public class StudyService {
 		this.progressDecisionRepository = progressDecisionRepository;
 		this.quizGenerator = quizGenerator;
 		this.noteReviewer = noteReviewer;
+		this.historyService = historyService;
 	}
 
-	@Transactional(readOnly = true)
+	@Transactional
 	public TodayStudyResponse today(String email, UUID aimId) {
 		Aim aim = requireStartedAim(email, aimId);
+		historyService.catchUpMissedDays(aim);
 		DailyTask pending = pendingTask(aim.getId());
 		if (pending != null) {
 			return toToday(pending, null);
@@ -100,6 +105,7 @@ public class StudyService {
 	@Transactional
 	public QuizResponse quiz(String email, UUID aimId) {
 		Aim aim = requireStartedAim(email, aimId);
+		historyService.catchUpMissedDays(aim);
 		DailyTask task = requirePendingTask(aim.getId());
 		List<Question> questions = ensureQuestions(aim, task);
 		Attempt attempt = attemptRepository.findByDailyTaskId(task.getId()).orElse(null);
@@ -179,6 +185,7 @@ public class StudyService {
 		String decision = attempt.isPassed() && "CLEAR".equals(review.result()) ? "ADVANCE" : "REPEAT";
 		progressDecisionRepository.save(new ProgressDecision(aim.getId(), task.getId(), decision));
 		task.complete();
+		historyService.recordCompletedDay(aim, task, decision, missedQuestions(task, attempt));
 		DailyTask next = createNextTask(aim, task, decision);
 		return new NoteResponse(review.result(), review.wordCount(), review.sentence(), decision, toTaskResponse(next));
 	}
@@ -211,6 +218,40 @@ public class StudyService {
 		List<Question> existing = questionRepository.findByDailyTaskIdOrderBySortOrderAsc(task.getId());
 		if (!existing.isEmpty()) {
 			return existing;
+		}
+		if (task.isRepeatDay()) {
+			List<com.learningtracker.domain.MissedQuestion> missed = historyService.missedFor(aim.getId(), task.getTopicId());
+			if (!missed.isEmpty()) {
+				int order = 1;
+				for (com.learningtracker.domain.MissedQuestion item : missed) {
+					questionRepository.save(new Question(
+							task.getId(),
+							order++,
+							item.getPrompt(),
+							item.options(),
+							item.getCorrectIndex(),
+							item.getReason()));
+				}
+				if (order <= 3) {
+					for (GeneratedQuestion item : quizGenerator.generate(aim, task)) {
+						if (order > 4) {
+							break;
+						}
+						boolean already = questionRepository.findByDailyTaskIdOrderBySortOrderAsc(task.getId()).stream()
+								.anyMatch(question -> question.getPrompt().equals(item.prompt()));
+						if (!already) {
+							questionRepository.save(new Question(
+									task.getId(),
+									order++,
+									item.prompt(),
+									item.options(),
+									item.correctIndex(),
+									item.reason()));
+						}
+					}
+				}
+				return questionRepository.findByDailyTaskIdOrderBySortOrderAsc(task.getId());
+			}
 		}
 		List<GeneratedQuestion> generated = quizGenerator.generate(aim, task);
 		if (generated.size() < 3 || generated.size() > 5) {
@@ -258,9 +299,9 @@ public class StudyService {
 		StudyPlan plan = studyPlanRepository.findByAimId(aimId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Plan not generated yet"));
 		List<Topic> topics = topicRepository.findByPlanIdOrderBySortOrderAsc(plan.getId());
-		for (int i = 0; i < topics.size(); i++) {
-			if (topics.get(i).getId().equals(currentTopicId) && i + 1 < topics.size()) {
-				return topics.get(i + 1);
+		for (Topic topic : topics) {
+			if (topic.getStatus() == com.learningtracker.domain.TopicStatus.REMAINING && !topic.getId().equals(currentTopicId)) {
+				return topic;
 			}
 		}
 		return null;
@@ -276,6 +317,11 @@ public class StudyService {
 		String decision = progressDecisionRepository.findByDailyTaskId(task.getId())
 				.map(ProgressDecision::getDecision)
 				.orElse(null);
+		List<MissedQuestionResponse> missed = task.isRepeatDay()
+				? historyService.missedFor(task.getAimId(), task.getTopicId()).stream()
+						.map(item -> new MissedQuestionResponse(item.getPrompt(), item.options()))
+						.toList()
+				: List.of();
 		return new TodayStudyResponse(
 				task.getId(),
 				task.getTopicTitle(),
@@ -287,7 +333,19 @@ public class StudyService {
 				quizSubmitted,
 				noteSubmitted,
 				decision,
-				nextTask);
+				nextTask,
+				missed);
+	}
+
+	private List<Question> missedQuestions(DailyTask task, Attempt attempt) {
+		Map<UUID, StoredAnswer> stored = readAnswers(attempt.getAnswersJson()).stream()
+				.collect(Collectors.toMap(StoredAnswer::questionId, Function.identity()));
+		return questionRepository.findByDailyTaskIdOrderBySortOrderAsc(task.getId()).stream()
+				.filter(question -> {
+					StoredAnswer answer = stored.get(question.getId());
+					return answer != null && !answer.flagged() && !answer.correct();
+				})
+				.toList();
 	}
 
 	private QuizQuestionResponse toQuizQuestion(Question question) {

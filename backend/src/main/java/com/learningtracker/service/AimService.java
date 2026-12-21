@@ -181,7 +181,12 @@ public class AimService {
 
 	private PlanResponse toPlanResponse(StudyPlan plan) {
 		List<TopicResponse> topics = topicRepository.findByPlanIdOrderBySortOrderAsc(plan.getId()).stream()
-				.map(topic -> new TopicResponse(topic.getSortOrder(), topic.getTitle(), topic.getMinutes()))
+				.map(topic -> new TopicResponse(
+						topic.getId(),
+						topic.getSortOrder(),
+						topic.getTitle(),
+						topic.getMinutes(),
+						topic.getStatus().name()))
 				.toList();
 		return new PlanResponse(plan.getStatus().name(), topics);
 	}

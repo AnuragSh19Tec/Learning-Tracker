@@ -75,9 +75,11 @@ async function authorized(path: string, init: RequestInit = {}) {
 }
 
 export type Topic = {
+  id?: string
   order: number
   title: string
   minutes: number
+  status?: string
 }
 
 export type PlanResponse = {
@@ -153,6 +155,28 @@ export type TodayStudy = {
   noteSubmitted: boolean
   decision: string | null
   nextTask: { topic: string; task: string; minutes: number; status: string } | null
+  missedQuestions: { prompt: string; options: string[] }[]
+}
+
+export type StudyDay = {
+  date: string
+  topic: string
+  outcome: string
+}
+
+export type Dashboard = {
+  aimId: string
+  title: string
+  endDate: string
+  dailyMinutes: number
+  daysLeft: number
+  planStatus: string
+  history: StudyDay[]
+  today: { topic: string; task: string; minutes: number; status: string } | null
+  latestScore: number | null
+  noteResult: string | null
+  streak: number
+  progressLine: string | null
 }
 
 export type QuizQuestion = {
@@ -232,6 +256,32 @@ export async function submitNote(aimId: string, text: string) {
 
 export async function fetchProgress(aimId: string) {
   return (await authorized(`/api/aims/${aimId}/today/progress`)) as ProgressResult
+}
+
+export async function fetchDashboard(aimId: string) {
+  return (await authorized(`/api/aims/${aimId}/dashboard`)) as Dashboard
+}
+
+export async function fetchCalendar(aimId: string) {
+  return (await authorized(`/api/aims/${aimId}/calendar`)) as { days: StudyDay[] }
+}
+
+export async function seedWorkedWeek() {
+  return (await authorized('/api/aims/worked-week', { method: 'POST' })) as ActiveAim
+}
+
+export async function saveRemaining(aimId: string, topicIds: string[]) {
+  return (await authorized(`/api/aims/${aimId}/plan/remaining`, {
+    method: 'PUT',
+    body: JSON.stringify({ topicIds }),
+  })) as PlanResponse
+}
+
+export async function splitTopic(aimId: string, topicId: string, topics: { title: string; minutes: number }[]) {
+  return (await authorized(`/api/aims/${aimId}/plan/topics/${topicId}/split`, {
+    method: 'POST',
+    body: JSON.stringify({ topics }),
+  })) as PlanResponse
 }
 
 export async function fetchMe() {

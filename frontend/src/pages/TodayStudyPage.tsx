@@ -119,6 +119,17 @@ export function TodayStudyPage() {
         </section>
       )}
 
+      {today?.repeatDay && today.missedQuestions?.length > 0 && (
+        <section className="card">
+          <h2>Questions missed last time</h2>
+          <ul className="result-list">
+            {today.missedQuestions.map((question) => (
+              <li key={question.prompt}>{question.prompt}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {today?.status === 'PENDING' && (
         <section className="card">
           <h2>Quiz</h2>

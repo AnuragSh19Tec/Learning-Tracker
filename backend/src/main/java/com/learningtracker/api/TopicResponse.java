@@ -1,4 +1,6 @@
 package com.learningtracker.api;
 
-public record TopicResponse(int order, String title, int minutes) {
+import java.util.UUID;
+
+public record TopicResponse(UUID id, int order, String title, int minutes, String status) {
 }

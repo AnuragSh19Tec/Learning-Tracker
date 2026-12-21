@@ -11,5 +11,7 @@ public interface TopicRepository extends JpaRepository<Topic, UUID> {
 
 	List<Topic> findByPlanIdOrderBySortOrderAsc(UUID planId);
 
+	java.util.Optional<Topic> findByIdAndPlanId(UUID id, UUID planId);
+
 	void deleteByPlanId(UUID planId);
 }

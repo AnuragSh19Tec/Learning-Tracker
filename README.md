@@ -21,7 +21,7 @@ The browser talks only to Spring Boot. Scoring, the repeat-or-advance rule, and 
 - [Flowcharts](docs/FLOWCHARTS.md)
 - [Frontend ideas](docs/FRONTEND-IDEAS.md)
 
-Current stop: Checkpoint 4, daily study loop. See the roadmap for the done criteria.
+Current stop: Checkpoint 5, history and plan edits. See the roadmap for the done criteria.
 
 Copy `backend/src/main/resources/application-local.properties.example` to `application-local.properties` and set the MySQL password before starting the backend.
 
@@ -42,7 +42,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. Sign up or log in, create one aim, confirm the plan, then study today’s topic, take the quiz, and write a learning note.
+Open `http://localhost:5173`. Sign up or log in, create one aim or load the worked week, then use the dashboard history, today’s task, the calendar, and the topics still left.
 
 Health check: `http://localhost:8081/api/health`.
 

@@ -2,9 +2,11 @@ import type { ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { getToken } from './api'
 import { AimSetupPage } from './pages/AimSetupPage'
+import { CalendarPage } from './pages/CalendarPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
 import { PlanPage } from './pages/PlanPage'
+import { RemainingTopicsPage } from './pages/RemainingTopicsPage'
 import { SignupPage } from './pages/SignupPage'
 import { TodayStudyPage } from './pages/TodayStudyPage'
 import './App.css'
@@ -26,6 +28,8 @@ function App() {
       <Route path="/aims/new" element={<RequireAuth><AimSetupPage /></RequireAuth>} />
       <Route path="/aims/:aimId/plan" element={<RequireAuth><PlanPage /></RequireAuth>} />
       <Route path="/aims/:aimId/today" element={<RequireAuth><TodayStudyPage /></RequireAuth>} />
+      <Route path="/aims/:aimId/calendar" element={<RequireAuth><CalendarPage /></RequireAuth>} />
+      <Route path="/aims/:aimId/remaining" element={<RequireAuth><RemainingTopicsPage /></RequireAuth>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

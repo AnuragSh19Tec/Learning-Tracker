@@ -7,6 +7,6 @@ import org.springframework.stereotype.Service;
 public class HealthService {
 
 	public HealthResponse current() {
-		return new HealthResponse("learning-tracker-backend", "UP", "4");
+		return new HealthResponse("learning-tracker-backend", "UP", "5");
 	}
 }
