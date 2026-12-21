@@ -10,7 +10,7 @@ A personal study tracker. One learner keeps one active aim, follows a daily plan
 | Backend | Spring Boot | First |
 | Database | Relational SQL | First |
 | AI | Called from the backend | Checkpoint 7, behind `IAIService` |
-| Python | Later service, behind the same AI interface | After Spring Boot and React |
+| Python | Behind the same AI interface | Checkpoint 8 |
 
 The browser talks only to Spring Boot. Scoring, the repeat-or-advance rule, and stored history stay in the backend.
 
@@ -21,7 +21,7 @@ The browser talks only to Spring Boot. Scoring, the repeat-or-advance rule, and 
 - [Flowcharts](docs/FLOWCHARTS.md)
 - [Frontend ideas](docs/FRONTEND-IDEAS.md)
 
-Current stop: Checkpoint 7, AI assistant. See the roadmap for the done criteria.
+Current stop: Checkpoint 8, Python service. See the roadmap for the done criteria.
 
 Copy `backend/src/main/resources/application-local.properties.example` to `application-local.properties` and set the MySQL password before starting the backend. AI keys stay in that local file or in environment-backed properties. The default provider is `local`. Set `app.ai.provider` to `gemini`, `groq`, or `openai` to change only the adapter.
 
@@ -33,6 +33,15 @@ Start the backend:
 cd backend
 .\mvnw.cmd spring-boot:run
 ```
+
+Optional Python AI service, on port 8090:
+
+```powershell
+cd python-ai
+python app.py
+```
+
+Then set `app.ai.provider=python` in `application-local.properties`. If Python is off, Spring Boot keeps the local adapter and the study rules stay the same. React still calls only Spring Boot.
 
 Start the frontend in a second terminal:
 
