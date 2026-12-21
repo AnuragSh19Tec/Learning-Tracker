@@ -95,6 +95,8 @@ AI may draft the plan, write the day’s questions, review the note, and write t
 - `GET /api/aims/{aimId}/calendar`
 - `PUT /api/aims/{aimId}/plan/remaining`
 - `POST /api/aims/{aimId}/plan/topics/{topicId}/split`
+- `GET /api/aims/{aimId}/progress-share`
+- `GET /api/aims/{aimId}/notifications`
 
 ## Core types
 

@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
+  fetchProgressShare,
   fetchQuiz,
   fetchToday,
   submitNote,
   submitQuiz,
   type NoteResult,
+  type ProgressShare,
   type QuizQuestion,
   type QuizResult,
   type TodayStudy,
 } from '../api'
+import { copyText } from '../copyText'
 
 export function TodayStudyPage() {
   const { aimId } = useParams()
@@ -21,6 +24,8 @@ export function TodayStudyPage() {
   const [quizResult, setQuizResult] = useState<QuizResult | null>(null)
   const [note, setNote] = useState('')
   const [noteResult, setNoteResult] = useState<NoteResult | null>(null)
+  const [share, setShare] = useState<ProgressShare | null>(null)
+  const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -74,6 +79,7 @@ export function TodayStudyPage() {
     setError('')
     try {
       setNoteResult(await submitNote(aimId, note))
+      setShare(await fetchProgressShare(aimId))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not submit the note')
     } finally {
@@ -91,7 +97,7 @@ export function TodayStudyPage() {
 
   return (
     <main className="page">
-      <p className="eyebrow">Checkpoint 4 · Daily study</p>
+      <p className="eyebrow">Checkpoint 6 · Daily study</p>
       <h1>Today’s task</h1>
       {today && (
         <p className="lead">
@@ -227,6 +233,30 @@ export function TodayStudyPage() {
             </dl>
           ) : (
             <p>The plan has no remaining topic.</p>
+          )}
+          {share && (
+            <div className="share-block">
+              <h2>Daily progress line</h2>
+              <input className="progress-line-input" readOnly value={share.progressLine} />
+              <div className="actions">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ok = await copyText(share.progressLine)
+                    setCopied(ok)
+                    if (!ok) {
+                      setError('Could not copy the line')
+                    }
+                  }}
+                >
+                  Copy the line
+                </button>
+                <a className="button-link" href={share.whatsappUrl} target="_blank" rel="noreferrer">
+                  Open WhatsApp
+                </a>
+              </div>
+              {copied && <p className="status ok">Copied.</p>}
+            </div>
           )}
           <div className="actions">
             <button type="button" onClick={() => navigate('/dashboard')}>Back to dashboard</button>

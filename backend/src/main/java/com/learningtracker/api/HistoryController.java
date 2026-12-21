@@ -9,15 +9,18 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.learningtracker.service.HistoryService;
+import com.learningtracker.service.StudyService;
 
 @RestController
 @RequestMapping("/api/aims/{aimId}")
 public class HistoryController {
 
 	private final HistoryService historyService;
+	private final StudyService studyService;
 
-	public HistoryController(HistoryService historyService) {
+	public HistoryController(HistoryService historyService, StudyService studyService) {
 		this.historyService = historyService;
+		this.studyService = studyService;
 	}
 
 	@GetMapping("/dashboard")
@@ -28,5 +31,15 @@ public class HistoryController {
 	@GetMapping("/calendar")
 	public CalendarResponse calendar(Authentication authentication, @PathVariable UUID aimId) {
 		return historyService.calendar(authentication.getName(), aimId);
+	}
+
+	@GetMapping("/progress-share")
+	public ProgressShareResponse progressShare(Authentication authentication, @PathVariable UUID aimId) {
+		return studyService.share(authentication.getName(), aimId);
+	}
+
+	@GetMapping("/notifications")
+	public NotificationListResponse notifications(Authentication authentication, @PathVariable UUID aimId) {
+		return studyService.notifications(authentication.getName(), aimId);
 	}
 }

@@ -30,6 +30,7 @@ import com.learningtracker.domain.LearningNote;
 import com.learningtracker.domain.MissedQuestion;
 import com.learningtracker.domain.PlanStatus;
 import com.learningtracker.domain.ProgressDecision;
+import com.learningtracker.domain.ProgressReport;
 import com.learningtracker.domain.Question;
 import com.learningtracker.domain.StudyDay;
 import com.learningtracker.domain.StudyPlan;
@@ -42,6 +43,7 @@ import com.learningtracker.repository.DailyTaskRepository;
 import com.learningtracker.repository.LearningNoteRepository;
 import com.learningtracker.repository.MissedQuestionRepository;
 import com.learningtracker.repository.ProgressDecisionRepository;
+import com.learningtracker.repository.ProgressReportRepository;
 import com.learningtracker.repository.StudyDayRepository;
 import com.learningtracker.repository.StudyPlanRepository;
 import com.learningtracker.repository.TopicRepository;
@@ -60,6 +62,8 @@ public class HistoryService {
 	private final AttemptRepository attemptRepository;
 	private final LearningNoteRepository learningNoteRepository;
 	private final ProgressDecisionRepository progressDecisionRepository;
+	private final ProgressReportRepository progressReportRepository;
+	private final StudyNotificationService studyNotificationService;
 
 	public HistoryService(
 			UserRepository userRepository,
@@ -71,7 +75,9 @@ public class HistoryService {
 			MissedQuestionRepository missedQuestionRepository,
 			AttemptRepository attemptRepository,
 			LearningNoteRepository learningNoteRepository,
-			ProgressDecisionRepository progressDecisionRepository) {
+			ProgressDecisionRepository progressDecisionRepository,
+			ProgressReportRepository progressReportRepository,
+			StudyNotificationService studyNotificationService) {
 		this.userRepository = userRepository;
 		this.aimRepository = aimRepository;
 		this.studyPlanRepository = studyPlanRepository;
@@ -82,6 +88,8 @@ public class HistoryService {
 		this.attemptRepository = attemptRepository;
 		this.learningNoteRepository = learningNoteRepository;
 		this.progressDecisionRepository = progressDecisionRepository;
+		this.progressReportRepository = progressReportRepository;
+		this.studyNotificationService = studyNotificationService;
 	}
 
 	@Transactional
@@ -95,10 +103,13 @@ public class HistoryService {
 						.map(this::toTask)
 						.orElse(null)
 				: toTask(pending);
+		studyNotificationService.remind(email, aim, pending);
 		ProgressDecision latest = progressDecisionRepository.findFirstByAimIdOrderByCreatedAtDesc(aim.getId()).orElse(null);
 		Integer latestScore = null;
 		String noteResult = null;
-		String progressLine = null;
+		String progressLine = progressReportRepository.findFirstByAimIdOrderByCreatedAtDesc(aim.getId())
+				.map(ProgressReport::getProgressLine)
+				.orElse(null);
 		if (latest != null) {
 			Attempt attempt = attemptRepository.findByDailyTaskId(latest.getDailyTaskId()).orElse(null);
 			LearningNote note = learningNoteRepository.findByDailyTaskId(latest.getDailyTaskId()).orElse(null);
@@ -109,8 +120,8 @@ public class HistoryService {
 			if (note != null) {
 				noteResult = note.getResult();
 			}
-			if (attempt != null && note != null && task != null) {
-				progressLine = task.getTopicTitle() + ", " + attempt.getScorePercent() + "%, " + note.getSentence();
+			if (progressLine == null && attempt != null && note != null && task != null) {
+				progressLine = ProgressLines.of(task.getTopicTitle(), attempt.getScorePercent(), note.getSentence());
 			}
 		}
 		int daysLeft = (int) Math.max(0, ChronoUnit.DAYS.between(LocalDate.now(), aim.getEndDate()));
@@ -126,7 +137,8 @@ public class HistoryService {
 				latestScore,
 				noteResult,
 				streak(history),
-				progressLine);
+				progressLine,
+				progressLine == null ? null : studyNotificationService.whatsappUrl(progressLine));
 	}
 
 	@Transactional

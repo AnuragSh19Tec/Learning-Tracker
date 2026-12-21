@@ -16,5 +16,6 @@ public record DashboardResponse(
 		Integer latestScore,
 		String noteResult,
 		int streak,
-		String progressLine) {
+		String progressLine,
+		String whatsappUrl) {
 }

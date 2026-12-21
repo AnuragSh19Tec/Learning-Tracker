@@ -21,7 +21,7 @@ The browser talks only to Spring Boot. Scoring, the repeat-or-advance rule, and 
 - [Flowcharts](docs/FLOWCHARTS.md)
 - [Frontend ideas](docs/FRONTEND-IDEAS.md)
 
-Current stop: Checkpoint 5, history and plan edits. See the roadmap for the done criteria.
+Current stop: Checkpoint 6, notifications and share. See the roadmap for the done criteria.
 
 Copy `backend/src/main/resources/application-local.properties.example` to `application-local.properties` and set the MySQL password before starting the backend.
 
@@ -42,7 +42,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. Sign up or log in, create one aim or load the worked week, then use the dashboard history, today’s task, the calendar, and the topics still left.
+Open `http://localhost:5173`. Sign up or log in, create one aim or load the worked week, then use the dashboard history, today’s task, the calendar, the topics still left, and the progress line. Console reminders print in the backend log and do not need an email account.
 
 Health check: `http://localhost:8081/api/health`.
 
@@ -50,4 +50,4 @@ The backend uses port 8081 because port 8080 is already in use on this machine.
 
 ## Specification
 
-The product rules are in the Learning Tracker System specification: one aim, a daily task, a quiz of 3 to 5 questions, a learning note, dashboard history, an outcome calendar, missed questions on a repeat day, and edits to the topics still left.
+The product rules are in the Learning Tracker System specification: one aim, a daily task, a quiz of 3 to 5 questions, a learning note, dashboard history, an outcome calendar, missed questions on a repeat day, edits to the topics still left, and a shareable progress line.

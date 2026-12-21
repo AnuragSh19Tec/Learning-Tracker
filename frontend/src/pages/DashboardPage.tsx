@@ -10,6 +10,7 @@ import {
   type Dashboard,
   type MeResponse,
 } from '../api'
+import { copyText } from '../copyText'
 
 export function DashboardPage() {
   const navigate = useNavigate()
@@ -19,6 +20,7 @@ export function DashboardPage() {
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     Promise.all([fetchMe(), fetchActiveAim()])
@@ -58,7 +60,7 @@ export function DashboardPage() {
 
   return (
     <main className="page">
-      <p className="eyebrow">Checkpoint 5 · Dashboard</p>
+      <p className="eyebrow">Checkpoint 6 · Dashboard</p>
       <h1>Dashboard</h1>
       <p className="lead">
         {me ? `${me.name}, history stays above, and today’s task stays on its own card.` : 'Loading your account…'}
@@ -147,7 +149,28 @@ export function DashboardPage() {
       {dashboard?.progressLine && (
         <section className="card">
           <h2>Latest progress line</h2>
-          <p>{dashboard.progressLine}</p>
+          <input className="progress-line-input" readOnly value={dashboard.progressLine} />
+          <div className="actions">
+            <button
+              type="button"
+              onClick={async () => {
+                const ok = await copyText(dashboard.progressLine ?? '')
+                setCopied(ok)
+                if (!ok) {
+                  setError('Could not copy the line')
+                }
+              }}
+            >
+              Copy the line
+            </button>
+            {dashboard.whatsappUrl && (
+              <a className="button-link" href={dashboard.whatsappUrl} target="_blank" rel="noreferrer">
+                Open WhatsApp
+              </a>
+            )}
+            {aim && <Link className="button-link" to={`/aims/${aim.aimId}/share`}>Progress share</Link>}
+          </div>
+          {copied && <p className="status ok">Copied.</p>}
         </section>
       )}
 

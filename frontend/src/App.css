@@ -259,3 +259,28 @@ button.secondary {
 .actions {
   flex-wrap: wrap;
 }
+
+.progress-line,
+.progress-line-input {
+  margin: 0 0 16px;
+  color: #1b3a4b;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.progress-line-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #d5dee2;
+  border-radius: 8px;
+  font: inherit;
+  background: #f7fbfb;
+}
+
+.share-block {
+  margin: 16px 0;
+}
+
+.share-block h2 {
+  margin-bottom: 8px;
+}

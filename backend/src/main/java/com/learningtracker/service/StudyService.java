@@ -32,6 +32,7 @@ import com.learningtracker.domain.DailyTask;
 import com.learningtracker.domain.LearningNote;
 import com.learningtracker.domain.PlanStatus;
 import com.learningtracker.domain.ProgressDecision;
+import com.learningtracker.domain.ProgressReport;
 import com.learningtracker.domain.Question;
 import com.learningtracker.domain.StudyPlan;
 import com.learningtracker.domain.Topic;
@@ -41,6 +42,7 @@ import com.learningtracker.repository.AttemptRepository;
 import com.learningtracker.repository.DailyTaskRepository;
 import com.learningtracker.repository.LearningNoteRepository;
 import com.learningtracker.repository.ProgressDecisionRepository;
+import com.learningtracker.repository.ProgressReportRepository;
 import com.learningtracker.repository.QuestionRepository;
 import com.learningtracker.repository.StudyPlanRepository;
 import com.learningtracker.repository.TopicRepository;
@@ -58,9 +60,11 @@ public class StudyService {
 	private final AttemptRepository attemptRepository;
 	private final LearningNoteRepository learningNoteRepository;
 	private final ProgressDecisionRepository progressDecisionRepository;
+	private final ProgressReportRepository progressReportRepository;
 	private final IQuizGenerator quizGenerator;
 	private final INoteReviewer noteReviewer;
 	private final HistoryService historyService;
+	private final StudyNotificationService studyNotificationService;
 
 	public StudyService(
 			UserRepository userRepository,
@@ -72,9 +76,11 @@ public class StudyService {
 			AttemptRepository attemptRepository,
 			LearningNoteRepository learningNoteRepository,
 			ProgressDecisionRepository progressDecisionRepository,
+			ProgressReportRepository progressReportRepository,
 			IQuizGenerator quizGenerator,
 			INoteReviewer noteReviewer,
-			HistoryService historyService) {
+			HistoryService historyService,
+			StudyNotificationService studyNotificationService) {
 		this.userRepository = userRepository;
 		this.aimRepository = aimRepository;
 		this.studyPlanRepository = studyPlanRepository;
@@ -84,9 +90,11 @@ public class StudyService {
 		this.attemptRepository = attemptRepository;
 		this.learningNoteRepository = learningNoteRepository;
 		this.progressDecisionRepository = progressDecisionRepository;
+		this.progressReportRepository = progressReportRepository;
 		this.quizGenerator = quizGenerator;
 		this.noteReviewer = noteReviewer;
 		this.historyService = historyService;
+		this.studyNotificationService = studyNotificationService;
 	}
 
 	@Transactional
@@ -186,7 +194,19 @@ public class StudyService {
 		progressDecisionRepository.save(new ProgressDecision(aim.getId(), task.getId(), decision));
 		task.complete();
 		historyService.recordCompletedDay(aim, task, decision, missedQuestions(task, attempt));
+		String progressLine = ProgressLines.of(task.getTopicTitle(), attempt.getScorePercent(), review.sentence());
+		progressReportRepository.save(new ProgressReport(
+				aim.getId(),
+				task.getId(),
+				task.getTopicTitle(),
+				attempt.getScorePercent(),
+				review.sentence(),
+				progressLine));
+		studyNotificationService.progressReady(email, aim, progressLine);
 		DailyTask next = createNextTask(aim, task, decision);
+		if (next != null && next.isRepeatDay()) {
+			studyNotificationService.remind(email, aim, next);
+		}
 		return new NoteResponse(review.result(), review.wordCount(), review.sentence(), decision, toTaskResponse(next));
 	}
 
@@ -202,7 +222,9 @@ public class StudyService {
 		LearningNote note = learningNoteRepository.findByDailyTaskId(task.getId())
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No learning note yet"));
 		DailyTask pending = pendingTask(aim.getId());
-		String line = task.getTopicTitle() + ", " + attempt.getScorePercent() + "%, " + note.getSentence();
+		String line = progressReportRepository.findByDailyTaskId(task.getId())
+				.map(ProgressReport::getProgressLine)
+				.orElseGet(() -> ProgressLines.of(task.getTopicTitle(), attempt.getScorePercent(), note.getSentence()));
 		return new ProgressResponse(
 				task.getTopicTitle(),
 				attempt.getScorePercent(),
@@ -212,6 +234,34 @@ public class StudyService {
 				decision.getDecision(),
 				line,
 				toTaskResponse(pending));
+	}
+
+	@Transactional(readOnly = true)
+	public com.learningtracker.api.ProgressShareResponse share(String email, UUID aimId) {
+		Aim aim = requireStartedAim(email, aimId);
+		ProgressReport report = progressReportRepository.findFirstByAimIdOrderByCreatedAtDesc(aim.getId())
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No progress line yet"));
+		return new com.learningtracker.api.ProgressShareResponse(
+				report.getTopicTitle(),
+				report.getScorePercent(),
+				report.getNoteSentence(),
+				report.getProgressLine(),
+				studyNotificationService.whatsappUrl(report.getProgressLine()));
+	}
+
+	@Transactional
+	public com.learningtracker.api.NotificationListResponse notifications(String email, UUID aimId) {
+		Aim aim = requireStartedAim(email, aimId);
+		historyService.catchUpMissedDays(aim);
+		studyNotificationService.remind(email, aim, pendingTask(aim.getId()));
+		return new com.learningtracker.api.NotificationListResponse(
+				studyNotificationService.recent(aim.getId()).stream()
+						.map(item -> new com.learningtracker.api.NotificationItemResponse(
+								item.channel(),
+								item.type(),
+								item.text(),
+								item.createdAt()))
+						.toList());
 	}
 
 	List<Question> ensureQuestions(Aim aim, DailyTask task) {
