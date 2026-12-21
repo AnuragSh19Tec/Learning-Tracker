@@ -20,10 +20,19 @@ The browser talks only to Spring Boot. Scoring, the repeat-or-advance rule, and 
 - [Project plan](docs/PLAN.md)
 - [Flowcharts](docs/FLOWCHARTS.md)
 - [Frontend ideas](docs/FRONTEND-IDEAS.md)
+- [API documentation](docs/API.md)
 
-Current stop: Checkpoint 8, Python service. See the roadmap for the done criteria.
+Current stop: Checkpoint 9, tests, API docs, and handoff. See the roadmap for the done criteria.
 
-Copy `backend/src/main/resources/application-local.properties.example` to `application-local.properties` and set the MySQL password before starting the backend. AI keys stay in that local file or in environment-backed properties. The default provider is `local`. Set `app.ai.provider` to `gemini`, `groq`, or `openai` to change only the adapter.
+## MySQL
+
+Create the database, then copy `backend/src/main/resources/application-local.properties.example` to `application-local.properties` and set the MySQL password.
+
+```sql
+CREATE DATABASE IF NOT EXISTS learning_tracker;
+```
+
+The backend connects as `root` on `127.0.0.1:3306`. AI keys stay in that local file or in environment-backed properties. The default provider is `local`. Set `app.ai.provider` to `gemini`, `groq`, `openai`, or `python` to change only the adapter.
 
 ## Run the app
 
@@ -56,6 +65,24 @@ Open `http://localhost:5173`. Sign up or log in, create one aim or load the work
 Health check: `http://localhost:8081/api/health`.
 
 The backend uses port 8081 because port 8080 is already in use on this machine.
+
+## Tests
+
+Backend tests use the same MySQL database:
+
+```powershell
+cd backend
+.\mvnw.cmd test
+```
+
+Python tests:
+
+```powershell
+cd python-ai
+python test_app.py
+```
+
+The worked week is the acceptance check. After login, load Learn SQL joins and confirm day 1 Inner join advanced, day 3 Right join repeated, day 4 Right join missed, day 5 Right join advanced, then Practice set on today’s card. Calendar, remaining-topic edits, a repeat-day quiz, the note, and the progress line should match Checkpoint 5 and Checkpoint 6.
 
 ## Specification
 

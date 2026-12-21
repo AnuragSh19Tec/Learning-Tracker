@@ -154,18 +154,13 @@ public class HistoryService {
 		StudyPlan plan = confirmedPlan(aim.getId());
 		List<Topic> topics = topicRepository.findByPlanIdOrderBySortOrderAsc(plan.getId());
 		List<Topic> remaining = topics.stream().filter(topic -> topic.getStatus() == TopicStatus.REMAINING).toList();
-		if (request.topicIds().size() != remaining.size()) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Reorder only the topics still left");
-		}
 		Set<UUID> remainingIds = new HashSet<>();
 		remaining.forEach(topic -> remainingIds.add(topic.getId()));
-		if (!remainingIds.equals(new HashSet<>(request.topicIds()))) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Advanced topics cannot be reordered or removed");
-		}
 		DailyTask pending = pendingTask(aim.getId());
-		if (pending != null && !request.topicIds().get(0).equals(pending.getTopicId())) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "The unfinished topic stays next");
-		}
+		StudyRules.requireRemainingReorder(
+				remainingIds,
+				request.topicIds(),
+				pending == null ? null : pending.getTopicId());
 		int order = 1;
 		for (Topic topic : topics) {
 			if (topic.getStatus() == TopicStatus.ADVANCED) {
@@ -185,17 +180,11 @@ public class HistoryService {
 		StudyPlan plan = confirmedPlan(aim.getId());
 		Topic topic = topicRepository.findByIdAndPlanId(topicId, plan.getId())
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Topic not found"));
-		if (topic.getStatus() != TopicStatus.REMAINING) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "Advanced topics cannot be split");
-		}
-		if (request.topics().size() < 2) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A split needs two or more topics");
-		}
-		for (SplitTopicRequest.SplitPartRequest part : request.topics()) {
-			if (part.minutes() > aim.getDailyMinutes()) {
-				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Each topic must fit the daily minutes");
-			}
-		}
+		StudyRules.requireSplit(
+				topic.getStatus() == TopicStatus.REMAINING,
+				request.topics().size(),
+				request.topics().stream().map(SplitTopicRequest.SplitPartRequest::minutes).toList(),
+				aim.getDailyMinutes());
 		List<Topic> topics = topicRepository.findByPlanIdOrderBySortOrderAsc(plan.getId());
 		int insertAt = topic.getSortOrder();
 		int extra = request.topics().size() - 1;
@@ -276,7 +265,7 @@ public class HistoryService {
 
 	@Transactional
 	public void recordCompletedDay(Aim aim, DailyTask task, String decision, List<Question> missed) {
-		String outcome = "ADVANCE".equals(decision) ? "ADVANCED" : "REPEATED";
+		String outcome = StudyRules.calendarOutcome(decision);
 		studyDayRepository.save(new StudyDay(aim.getId(), LocalDate.now(), task.getTopicTitle(), outcome));
 		StudyPlan plan = confirmedPlan(aim.getId());
 		Topic topic = topicRepository.findByIdAndPlanId(task.getTopicId(), plan.getId()).orElse(null);
@@ -302,7 +291,7 @@ public class HistoryService {
 		LocalDate from = studyDayRepository.findFirstByAimIdOrderByStudyDateDesc(aim.getId())
 				.map(day -> day.getStudyDate().plusDays(1))
 				.orElse(pending.getTaskDate());
-		for (LocalDate date = from; date.isBefore(today); date = date.plusDays(1)) {
+		for (LocalDate date : StudyRules.missedDates(from, today)) {
 			if (!studyDayRepository.existsByAimIdAndStudyDate(aim.getId(), date)) {
 				studyDayRepository.save(new StudyDay(aim.getId(), date, pending.getTopicTitle(), "MISSED"));
 			}

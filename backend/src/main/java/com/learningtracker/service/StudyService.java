@@ -165,11 +165,9 @@ public class StudyService {
 					flagged,
 					correct));
 		}
-		if (valid < 3) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An attempt needs at least 3 valid questions");
-		}
-		int score = (int) Math.round(correctCount * 100.0 / valid);
-		boolean passed = score >= 60;
+		StudyRules.requireValidQuestionCount(valid);
+		int score = StudyRules.scorePercent(correctCount, valid);
+		boolean passed = StudyRules.passed(score);
 		attemptRepository.save(new Attempt(task.getId(), score, passed, valid, writeAnswers(stored)));
 		return new QuizResultResponse(score, passed, valid, results);
 	}
@@ -190,7 +188,7 @@ public class StudyService {
 				review.wordCount(),
 				review.result(),
 				review.sentence()));
-		String decision = attempt.isPassed() && "CLEAR".equals(review.result()) ? "ADVANCE" : "REPEAT";
+		String decision = StudyRules.progressDecision(attempt.isPassed(), review.result());
 		progressDecisionRepository.save(new ProgressDecision(aim.getId(), task.getId(), decision));
 		task.complete();
 		historyService.recordCompletedDay(aim, task, decision, missedQuestions(task, attempt));
@@ -322,7 +320,7 @@ public class StudyService {
 
 	private DailyTask createNextTask(Aim aim, DailyTask current, String decision) {
 		if ("REPEAT".equals(decision)) {
-			int minutes = shorterMinutes(current.getMinutes());
+			int minutes = StudyRules.shorterMinutes(current.getMinutes());
 			return dailyTaskRepository.save(new DailyTask(
 					aim.getId(),
 					current.getTopicId(),
@@ -355,10 +353,6 @@ public class StudyService {
 			}
 		}
 		return null;
-	}
-
-	private int shorterMinutes(int minutes) {
-		return Math.max(10, minutes / 2);
 	}
 
 	private TodayStudyResponse toToday(DailyTask task, TodayTaskResponse nextTask) {

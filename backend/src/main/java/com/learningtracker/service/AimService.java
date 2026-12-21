@@ -58,7 +58,7 @@ public class AimService {
 	@Transactional
 	public AimCreatedResponse create(String email, CreateAimRequest request) {
 		User user = requireUser(email);
-		validateAim(request.endDate(), request.dailyMinutes());
+		StudyRules.validateAim(request.endDate(), request.dailyMinutes(), LocalDate.now());
 		if (aimRepository.findByUserIdAndStatus(user.getId(), AimStatus.ACTIVE).isPresent()) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Archive the current aim before creating a new one");
 		}
@@ -94,7 +94,7 @@ public class AimService {
 		if (plan != null && plan.getStatus() == PlanStatus.CONFIRMED) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "The plan is already confirmed");
 		}
-		validateAim(request.endDate(), request.dailyMinutes());
+		StudyRules.validateAim(request.endDate(), request.dailyMinutes(), LocalDate.now());
 		aim.update(request.endDate(), request.dailyMinutes());
 		return active(email);
 	}
@@ -191,24 +191,15 @@ public class AimService {
 		return new PlanResponse(plan.getStatus().name(), topics);
 	}
 
-	private void validateAim(LocalDate endDate, int dailyMinutes) {
-		if (!endDate.isAfter(LocalDate.now())) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "End date must be after today");
-		}
-		if (dailyMinutes < 10 || dailyMinutes > 120) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Daily minutes must be between 10 and 120");
-		}
-	}
-
 	private void validateTopics(List<TopicRequest> topics, int dailyMinutes) {
-		if (topics == null || topics.isEmpty()) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The plan must contain at least one topic");
+		if (topics == null) {
+			StudyRules.validatePlanTopics(0, List.of(), dailyMinutes);
+			return;
 		}
-		for (TopicRequest topic : topics) {
-			if (topic.minutes() > dailyMinutes) {
-				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Each topic must fit the daily minutes");
-			}
-		}
+		StudyRules.validatePlanTopics(
+				topics.size(),
+				topics.stream().map(TopicRequest::minutes).toList(),
+				dailyMinutes);
 	}
 
 	private Aim requireOwnedAim(String email, java.util.UUID aimId) {

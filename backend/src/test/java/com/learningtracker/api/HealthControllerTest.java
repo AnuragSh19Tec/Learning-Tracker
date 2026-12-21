@@ -23,6 +23,6 @@ class HealthControllerTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.service").value("learning-tracker-backend"))
 				.andExpect(jsonPath("$.status").value("UP"))
-				.andExpect(jsonPath("$.checkpoint").value("8"));
+				.andExpect(jsonPath("$.checkpoint").value("9"));
 	}
 }
