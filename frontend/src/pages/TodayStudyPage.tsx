@@ -97,7 +97,7 @@ export function TodayStudyPage() {
 
   return (
     <main className="page">
-      <p className="eyebrow">Checkpoint 6 · Daily study</p>
+      <p className="eyebrow">Checkpoint 7 · Daily study</p>
       <h1>Today’s task</h1>
       {today && (
         <p className="lead">

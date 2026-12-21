@@ -25,7 +25,7 @@ Build a personal Learning Tracker with a React frontend and a Spring Boot backen
 - Frontend: React, Vite, TypeScript.
 - Backend: Spring Boot, REST, Spring Security, JWT.
 - Database: relational SQL. MySQL is available on this machine.
-- AI: Gemini or Groq, called only by the backend.
+- AI: Gemini or Groq, called only by the backend. OpenAI is optional. Without a key, the local adapter still produces the plan, quiz, and note review.
 - Python: a later service. Spring Boot keeps the rules and calls Python through the AI interface.
 
 ## Architecture

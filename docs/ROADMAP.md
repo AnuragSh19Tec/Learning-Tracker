@@ -20,7 +20,7 @@ The browser talks only to Spring Boot. Quiz scoring, the repeat-or-advance rule,
 | 8 | Python service | Python can sit behind that same AI interface |
 | 9 | Tests, API docs, and handoff | Rules are tested, APIs are documented, and the worked week passes |
 
-Current stop: **Checkpoint 6**, now implemented. The next stop is Checkpoint 7.
+Current stop: **Checkpoint 7**, now implemented. The next stop is Checkpoint 8.
 
 ## Frontend schedule
 
@@ -34,7 +34,7 @@ The frontend is built in the same checkpoints as the backend. Each stop adds the
 | 4 | Today’s task, quiz, result, and learning note | Done |
 | 5 | Dashboard history, outcome calendar, repeat-day missed questions, and topics still left | Done |
 | 6 | Progress line with copy and WhatsApp share | Done |
-| 7 | Same screens, now backed by AI on the server | Later |
+| 7 | Same screens, now backed by AI on the server | Done |
 | 8 | No new screens. React still calls only Spring Boot | Later |
 | 9 | Check every screen against the worked week | Later |
 

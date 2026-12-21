@@ -46,7 +46,7 @@ export function PlanPage() {
 
   return (
     <main className="page">
-      <p className="eyebrow">Checkpoint 3 · Study plan</p>
+      <p className="eyebrow">Checkpoint 7 · Study plan</p>
       <h1>Review the plan</h1>
       <p className="lead">Edit the topic names before you confirm. The first topic becomes the first daily task.</p>
       <section className="card">

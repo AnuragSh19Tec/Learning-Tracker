@@ -60,7 +60,7 @@ export function DashboardPage() {
 
   return (
     <main className="page">
-      <p className="eyebrow">Checkpoint 6 · Dashboard</p>
+      <p className="eyebrow">Checkpoint 7 · Dashboard</p>
       <h1>Dashboard</h1>
       <p className="lead">
         {me ? `${me.name}, history stays above, and today’s task stays on its own card.` : 'Loading your account…'}

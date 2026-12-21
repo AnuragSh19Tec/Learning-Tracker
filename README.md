@@ -9,7 +9,7 @@ A personal study tracker. One learner keeps one active aim, follows a daily plan
 | Frontend | React, Vite, TypeScript | Built with each checkpoint, starting at Checkpoint 1 |
 | Backend | Spring Boot | First |
 | Database | Relational SQL | First |
-| AI | Called from the backend | After the daily loop works |
+| AI | Called from the backend | Checkpoint 7, behind `IAIService` |
 | Python | Later service, behind the same AI interface | After Spring Boot and React |
 
 The browser talks only to Spring Boot. Scoring, the repeat-or-advance rule, and stored history stay in the backend.
@@ -21,9 +21,9 @@ The browser talks only to Spring Boot. Scoring, the repeat-or-advance rule, and 
 - [Flowcharts](docs/FLOWCHARTS.md)
 - [Frontend ideas](docs/FRONTEND-IDEAS.md)
 
-Current stop: Checkpoint 6, notifications and share. See the roadmap for the done criteria.
+Current stop: Checkpoint 7, AI assistant. See the roadmap for the done criteria.
 
-Copy `backend/src/main/resources/application-local.properties.example` to `application-local.properties` and set the MySQL password before starting the backend.
+Copy `backend/src/main/resources/application-local.properties.example` to `application-local.properties` and set the MySQL password before starting the backend. AI keys stay in that local file or in environment-backed properties. The default provider is `local`. Set `app.ai.provider` to `gemini`, `groq`, or `openai` to change only the adapter.
 
 ## Run the app
 
@@ -42,7 +42,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. Sign up or log in, create one aim or load the worked week, then use the dashboard history, today’s task, the calendar, the topics still left, and the progress line. Console reminders print in the backend log and do not need an email account.
+Open `http://localhost:5173`. Sign up or log in, create one aim or load the worked week, then use the dashboard history, today’s task, the calendar, the topics still left, and the progress line. Console reminders print in the backend log and do not need an email account. Plan, quiz, and note review stay on the same screens and call Spring Boot. The browser never holds an AI key.
 
 Health check: `http://localhost:8081/api/health`.
 

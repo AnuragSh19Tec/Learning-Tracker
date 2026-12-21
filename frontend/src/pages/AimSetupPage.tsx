@@ -36,7 +36,7 @@ export function AimSetupPage() {
 
   return (
     <main className="page">
-      <p className="eyebrow">Checkpoint 3 · Aim setup</p>
+      <p className="eyebrow">Checkpoint 7 · Aim setup</p>
       <h1>Create an aim</h1>
       <p className="lead">Set one study aim, an end date, and the minutes you can study each day.</p>
       <form className="card form" onSubmit={onSubmit}>
