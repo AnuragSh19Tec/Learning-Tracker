@@ -27,10 +27,10 @@ export function DashboardPage() {
 
   return (
     <main className="page">
-      <p className="eyebrow">Checkpoint 3 · Dashboard</p>
+      <p className="eyebrow">Checkpoint 4 · Dashboard</p>
       <h1>Dashboard</h1>
       <p className="lead">
-        {me ? `${me.name}, keep one active aim and confirm its plan.` : 'Loading your account…'}
+        {me ? `${me.name}, study today’s topic, then take the quiz and write a note.` : 'Loading your account…'}
       </p>
 
       <section className="card">
@@ -60,7 +60,7 @@ export function DashboardPage() {
 
       {aim?.today && (
         <section className="card">
-          <h2>First topic ready</h2>
+          <h2>Today’s task</h2>
           <dl>
             <div>
               <dt>Topic</dt>
@@ -82,6 +82,9 @@ export function DashboardPage() {
         {!aim && <Link className="button-link" to="/aims/new">Create an aim</Link>}
         {aim && aim.planStatus !== 'CONFIRMED' && (
           <Link className="button-link" to={`/aims/${aim.aimId}/plan`}>Review plan</Link>
+        )}
+        {aim && aim.planStatus === 'CONFIRMED' && aim.today?.status === 'PENDING' && (
+          <Link className="button-link" to={`/aims/${aim.aimId}/today`}>Study today</Link>
         )}
         <button type="button" className="secondary" onClick={exit}>Exit</button>
       </div>

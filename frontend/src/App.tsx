@@ -6,6 +6,7 @@ import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
 import { PlanPage } from './pages/PlanPage'
 import { SignupPage } from './pages/SignupPage'
+import { TodayStudyPage } from './pages/TodayStudyPage'
 import './App.css'
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -24,6 +25,7 @@ function App() {
       <Route path="/dashboard" element={<RequireAuth><DashboardPage /></RequireAuth>} />
       <Route path="/aims/new" element={<RequireAuth><AimSetupPage /></RequireAuth>} />
       <Route path="/aims/:aimId/plan" element={<RequireAuth><PlanPage /></RequireAuth>} />
+      <Route path="/aims/:aimId/today" element={<RequireAuth><TodayStudyPage /></RequireAuth>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

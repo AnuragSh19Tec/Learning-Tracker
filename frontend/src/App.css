@@ -166,3 +166,49 @@ button.secondary {
   font-weight: 600;
   text-decoration: none;
 }
+
+.question {
+  margin: 0 0 16px;
+  padding: 12px;
+  border: 1px solid #d5dee2;
+  border-radius: 8px;
+}
+
+.question legend {
+  padding: 0 4px;
+  color: #1b3a4b;
+  font-weight: 600;
+}
+
+.option,
+.flag,
+.note-label {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 8px;
+  color: #1b3a4b;
+}
+
+.note-label {
+  flex-direction: column;
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+
+.note-label textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #d5dee2;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.result-list {
+  margin: 12px 0 0;
+  padding-left: 18px;
+}
+
+.result-list p {
+  margin: 4px 0 12px;
+}

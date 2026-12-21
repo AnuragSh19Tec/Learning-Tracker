@@ -141,6 +141,99 @@ export async function confirmPlan(aimId: string, topics: Topic[]) {
   })) as ActiveAim
 }
 
+export type TodayStudy = {
+  taskId: string
+  topic: string
+  task: string
+  minutes: number
+  status: string
+  taskDate: string
+  repeatDay: boolean
+  quizSubmitted: boolean
+  noteSubmitted: boolean
+  decision: string | null
+  nextTask: { topic: string; task: string; minutes: number; status: string } | null
+}
+
+export type QuizQuestion = {
+  id: string
+  order: number
+  prompt: string
+  options: string[]
+}
+
+export type QuestionResult = {
+  questionId: string
+  prompt: string
+  selectedIndex: number | null
+  correctIndex: number
+  correctOption: string
+  reason: string
+  flagged: boolean
+  correct: boolean
+}
+
+export type QuizResult = {
+  scorePercent: number
+  passed: boolean
+  validQuestionCount: number
+  results: QuestionResult[]
+}
+
+export type QuizResponse = {
+  submitted: boolean
+  questions: QuizQuestion[]
+  result: QuizResult | null
+}
+
+export type NoteResult = {
+  result: string
+  wordCount: number
+  sentence: string
+  decision: string
+  nextTask: { topic: string; task: string; minutes: number; status: string } | null
+}
+
+export type ProgressResult = {
+  topic: string
+  scorePercent: number
+  passed: boolean
+  noteResult: string
+  noteSentence: string
+  decision: string
+  progressLine: string
+  nextTask: { topic: string; task: string; minutes: number; status: string } | null
+}
+
+export async function fetchToday(aimId: string) {
+  return (await authorized(`/api/aims/${aimId}/today`)) as TodayStudy
+}
+
+export async function fetchQuiz(aimId: string) {
+  return (await authorized(`/api/aims/${aimId}/today/quiz`)) as QuizResponse
+}
+
+export async function submitQuiz(
+  aimId: string,
+  answers: { questionId: string; selectedIndex: number | null; flagged: boolean }[],
+) {
+  return (await authorized(`/api/aims/${aimId}/today/quiz`, {
+    method: 'POST',
+    body: JSON.stringify({ answers }),
+  })) as QuizResult
+}
+
+export async function submitNote(aimId: string, text: string) {
+  return (await authorized(`/api/aims/${aimId}/today/note`, {
+    method: 'POST',
+    body: JSON.stringify({ text }),
+  })) as NoteResult
+}
+
+export async function fetchProgress(aimId: string) {
+  return (await authorized(`/api/aims/${aimId}/today/progress`)) as ProgressResult
+}
+
 export async function fetchMe() {
   const token = getToken()
   if (!token) {

@@ -1,0 +1,404 @@
+package com.learningtracker.service;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.learningtracker.api.NoteRequest;
+import com.learningtracker.api.NoteResponse;
+import com.learningtracker.api.ProgressResponse;
+import com.learningtracker.api.QuestionResultResponse;
+import com.learningtracker.api.QuizAnswerRequest;
+import com.learningtracker.api.QuizQuestionResponse;
+import com.learningtracker.api.QuizResponse;
+import com.learningtracker.api.QuizResultResponse;
+import com.learningtracker.api.QuizSubmitRequest;
+import com.learningtracker.api.TodayStudyResponse;
+import com.learningtracker.api.TodayTaskResponse;
+import com.learningtracker.domain.Aim;
+import com.learningtracker.domain.AimStatus;
+import com.learningtracker.domain.Attempt;
+import com.learningtracker.domain.DailyTask;
+import com.learningtracker.domain.LearningNote;
+import com.learningtracker.domain.PlanStatus;
+import com.learningtracker.domain.ProgressDecision;
+import com.learningtracker.domain.Question;
+import com.learningtracker.domain.StudyPlan;
+import com.learningtracker.domain.Topic;
+import com.learningtracker.domain.User;
+import com.learningtracker.repository.AimRepository;
+import com.learningtracker.repository.AttemptRepository;
+import com.learningtracker.repository.DailyTaskRepository;
+import com.learningtracker.repository.LearningNoteRepository;
+import com.learningtracker.repository.ProgressDecisionRepository;
+import com.learningtracker.repository.QuestionRepository;
+import com.learningtracker.repository.StudyPlanRepository;
+import com.learningtracker.repository.TopicRepository;
+import com.learningtracker.repository.UserRepository;
+
+@Service
+public class StudyService {
+
+	private final UserRepository userRepository;
+	private final AimRepository aimRepository;
+	private final StudyPlanRepository studyPlanRepository;
+	private final TopicRepository topicRepository;
+	private final DailyTaskRepository dailyTaskRepository;
+	private final QuestionRepository questionRepository;
+	private final AttemptRepository attemptRepository;
+	private final LearningNoteRepository learningNoteRepository;
+	private final ProgressDecisionRepository progressDecisionRepository;
+	private final IQuizGenerator quizGenerator;
+	private final INoteReviewer noteReviewer;
+
+	public StudyService(
+			UserRepository userRepository,
+			AimRepository aimRepository,
+			StudyPlanRepository studyPlanRepository,
+			TopicRepository topicRepository,
+			DailyTaskRepository dailyTaskRepository,
+			QuestionRepository questionRepository,
+			AttemptRepository attemptRepository,
+			LearningNoteRepository learningNoteRepository,
+			ProgressDecisionRepository progressDecisionRepository,
+			IQuizGenerator quizGenerator,
+			INoteReviewer noteReviewer) {
+		this.userRepository = userRepository;
+		this.aimRepository = aimRepository;
+		this.studyPlanRepository = studyPlanRepository;
+		this.topicRepository = topicRepository;
+		this.dailyTaskRepository = dailyTaskRepository;
+		this.questionRepository = questionRepository;
+		this.attemptRepository = attemptRepository;
+		this.learningNoteRepository = learningNoteRepository;
+		this.progressDecisionRepository = progressDecisionRepository;
+		this.quizGenerator = quizGenerator;
+		this.noteReviewer = noteReviewer;
+	}
+
+	@Transactional(readOnly = true)
+	public TodayStudyResponse today(String email, UUID aimId) {
+		Aim aim = requireStartedAim(email, aimId);
+		DailyTask pending = pendingTask(aim.getId());
+		if (pending != null) {
+			return toToday(pending, null);
+		}
+		DailyTask done = dailyTaskRepository.findFirstByAimIdAndStatusOrderByTaskDateDesc(aim.getId(), "DONE")
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No daily task yet"));
+		return toToday(done, null);
+	}
+
+	@Transactional
+	public QuizResponse quiz(String email, UUID aimId) {
+		Aim aim = requireStartedAim(email, aimId);
+		DailyTask task = requirePendingTask(aim.getId());
+		List<Question> questions = ensureQuestions(aim, task);
+		Attempt attempt = attemptRepository.findByDailyTaskId(task.getId()).orElse(null);
+		return new QuizResponse(
+				attempt != null,
+				questions.stream().map(this::toQuizQuestion).toList(),
+				attempt == null ? null : toQuizResult(questions, attempt));
+	}
+
+	@Transactional
+	public QuizResultResponse submitQuiz(String email, UUID aimId, QuizSubmitRequest request) {
+		Aim aim = requireStartedAim(email, aimId);
+		DailyTask task = requirePendingTask(aim.getId());
+		if (attemptRepository.findByDailyTaskId(task.getId()).isPresent()) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "The quiz is already submitted");
+		}
+		List<Question> questions = ensureQuestions(aim, task);
+		Map<UUID, QuizAnswerRequest> answers = request.answers().stream()
+				.collect(Collectors.toMap(QuizAnswerRequest::questionId, Function.identity(), (left, right) -> left));
+		List<StoredAnswer> stored = new ArrayList<>();
+		List<QuestionResultResponse> results = new ArrayList<>();
+		int valid = 0;
+		int correctCount = 0;
+		for (Question question : questions) {
+			QuizAnswerRequest answer = answers.get(question.getId());
+			if (answer == null) {
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Answer every question or flag it");
+			}
+			boolean flagged = answer.flagged();
+			Integer selected = answer.selectedIndex();
+			if (!flagged && (selected == null || selected < 0 || selected > 3)) {
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Each valid question needs one option from 0 to 3");
+			}
+			boolean correct = !flagged && selected != null && selected == question.getCorrectIndex();
+			if (!flagged) {
+				valid++;
+				if (correct) {
+					correctCount++;
+				}
+			}
+			stored.add(new StoredAnswer(question.getId(), selected, flagged, correct));
+			results.add(new QuestionResultResponse(
+					question.getId(),
+					question.getPrompt(),
+					selected,
+					question.getCorrectIndex(),
+					question.optionAt(question.getCorrectIndex()),
+					question.getReason(),
+					flagged,
+					correct));
+		}
+		if (valid < 3) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An attempt needs at least 3 valid questions");
+		}
+		int score = (int) Math.round(correctCount * 100.0 / valid);
+		boolean passed = score >= 60;
+		attemptRepository.save(new Attempt(task.getId(), score, passed, valid, writeAnswers(stored)));
+		return new QuizResultResponse(score, passed, valid, results);
+	}
+
+	@Transactional
+	public NoteResponse submitNote(String email, UUID aimId, NoteRequest request) {
+		Aim aim = requireStartedAim(email, aimId);
+		DailyTask task = requirePendingTask(aim.getId());
+		Attempt attempt = attemptRepository.findByDailyTaskId(task.getId())
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Submit the quiz before the note"));
+		if (learningNoteRepository.findByDailyTaskId(task.getId()).isPresent()) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "The note is already submitted");
+		}
+		NoteReview review = noteReviewer.review(request.text());
+		learningNoteRepository.save(new LearningNote(
+				task.getId(),
+				request.text().trim(),
+				review.wordCount(),
+				review.result(),
+				review.sentence()));
+		String decision = attempt.isPassed() && "CLEAR".equals(review.result()) ? "ADVANCE" : "REPEAT";
+		progressDecisionRepository.save(new ProgressDecision(aim.getId(), task.getId(), decision));
+		task.complete();
+		DailyTask next = createNextTask(aim, task, decision);
+		return new NoteResponse(review.result(), review.wordCount(), review.sentence(), decision, toTaskResponse(next));
+	}
+
+	@Transactional(readOnly = true)
+	public ProgressResponse progress(String email, UUID aimId) {
+		Aim aim = requireStartedAim(email, aimId);
+		ProgressDecision decision = progressDecisionRepository.findFirstByAimIdOrderByCreatedAtDesc(aim.getId())
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No progress line yet"));
+		DailyTask task = dailyTaskRepository.findById(decision.getDailyTaskId())
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No daily task yet"));
+		Attempt attempt = attemptRepository.findByDailyTaskId(task.getId())
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No quiz result yet"));
+		LearningNote note = learningNoteRepository.findByDailyTaskId(task.getId())
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No learning note yet"));
+		DailyTask pending = pendingTask(aim.getId());
+		String line = task.getTopicTitle() + ", " + attempt.getScorePercent() + "%, " + note.getSentence();
+		return new ProgressResponse(
+				task.getTopicTitle(),
+				attempt.getScorePercent(),
+				attempt.isPassed(),
+				note.getResult(),
+				note.getSentence(),
+				decision.getDecision(),
+				line,
+				toTaskResponse(pending));
+	}
+
+	List<Question> ensureQuestions(Aim aim, DailyTask task) {
+		List<Question> existing = questionRepository.findByDailyTaskIdOrderBySortOrderAsc(task.getId());
+		if (!existing.isEmpty()) {
+			return existing;
+		}
+		List<GeneratedQuestion> generated = quizGenerator.generate(aim, task);
+		if (generated.size() < 3 || generated.size() > 5) {
+			throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "A quiz needs 3 to 5 questions");
+		}
+		int order = 1;
+		for (GeneratedQuestion item : generated) {
+			questionRepository.save(new Question(
+					task.getId(),
+					order++,
+					item.prompt(),
+					item.options(),
+					item.correctIndex(),
+					item.reason()));
+		}
+		return questionRepository.findByDailyTaskIdOrderBySortOrderAsc(task.getId());
+	}
+
+	private DailyTask createNextTask(Aim aim, DailyTask current, String decision) {
+		if ("REPEAT".equals(decision)) {
+			int minutes = shorterMinutes(current.getMinutes());
+			return dailyTaskRepository.save(new DailyTask(
+					aim.getId(),
+					current.getTopicId(),
+					LocalDate.now(),
+					current.getTopicTitle(),
+					"Review " + current.getTopicTitle() + " for " + minutes + " minutes",
+					minutes,
+					true));
+		}
+		Topic nextTopic = nextTopic(aim.getId(), current.getTopicId());
+		if (nextTopic == null) {
+			return null;
+		}
+		return dailyTaskRepository.save(new DailyTask(
+				aim.getId(),
+				nextTopic.getId(),
+				LocalDate.now(),
+				nextTopic.getTitle(),
+				"Study " + nextTopic.getTitle() + " for " + nextTopic.getMinutes() + " minutes",
+				nextTopic.getMinutes()));
+	}
+
+	private Topic nextTopic(UUID aimId, UUID currentTopicId) {
+		StudyPlan plan = studyPlanRepository.findByAimId(aimId)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Plan not generated yet"));
+		List<Topic> topics = topicRepository.findByPlanIdOrderBySortOrderAsc(plan.getId());
+		for (int i = 0; i < topics.size(); i++) {
+			if (topics.get(i).getId().equals(currentTopicId) && i + 1 < topics.size()) {
+				return topics.get(i + 1);
+			}
+		}
+		return null;
+	}
+
+	private int shorterMinutes(int minutes) {
+		return Math.max(10, minutes / 2);
+	}
+
+	private TodayStudyResponse toToday(DailyTask task, TodayTaskResponse nextTask) {
+		boolean quizSubmitted = attemptRepository.findByDailyTaskId(task.getId()).isPresent();
+		boolean noteSubmitted = learningNoteRepository.findByDailyTaskId(task.getId()).isPresent();
+		String decision = progressDecisionRepository.findByDailyTaskId(task.getId())
+				.map(ProgressDecision::getDecision)
+				.orElse(null);
+		return new TodayStudyResponse(
+				task.getId(),
+				task.getTopicTitle(),
+				task.getTaskText(),
+				task.getMinutes(),
+				task.getStatus(),
+				task.getTaskDate(),
+				task.isRepeatDay(),
+				quizSubmitted,
+				noteSubmitted,
+				decision,
+				nextTask);
+	}
+
+	private QuizQuestionResponse toQuizQuestion(Question question) {
+		return new QuizQuestionResponse(question.getId(), question.getSortOrder(), question.getPrompt(), question.options());
+	}
+
+	private QuizResultResponse toQuizResult(List<Question> questions, Attempt attempt) {
+		Map<UUID, StoredAnswer> stored = readAnswers(attempt.getAnswersJson()).stream()
+				.collect(Collectors.toMap(StoredAnswer::questionId, Function.identity()));
+		List<QuestionResultResponse> results = questions.stream().map(question -> {
+			StoredAnswer answer = stored.get(question.getId());
+			Integer selected = answer == null ? null : answer.selectedIndex();
+			boolean flagged = answer != null && answer.flagged();
+			boolean correct = answer != null && answer.correct();
+			return new QuestionResultResponse(
+					question.getId(),
+					question.getPrompt(),
+					selected,
+					question.getCorrectIndex(),
+					question.optionAt(question.getCorrectIndex()),
+					question.getReason(),
+					flagged,
+					correct);
+		}).toList();
+		return new QuizResultResponse(attempt.getScorePercent(), attempt.isPassed(), attempt.getValidQuestionCount(), results);
+	}
+
+	TodayTaskResponse toTaskResponse(DailyTask task) {
+		if (task == null) {
+			return null;
+		}
+		return new TodayTaskResponse(task.getTopicTitle(), task.getTaskText(), task.getMinutes(), task.getStatus());
+	}
+
+	DailyTask pendingTask(UUID aimId) {
+		return dailyTaskRepository.findByAimIdAndStatus(aimId, "PENDING").orElse(null);
+	}
+
+	private DailyTask requirePendingTask(UUID aimId) {
+		DailyTask task = pendingTask(aimId);
+		if (task == null) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No pending task for today");
+		}
+		return task;
+	}
+
+	Aim requireStartedAim(String email, UUID aimId) {
+		User user = userRepository.findByEmail(email)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required"));
+		Aim aim = aimRepository.findByIdAndUserId(aimId, user.getId())
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Aim not found"));
+		if (aim.getStatus() != AimStatus.ACTIVE) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "Aim is archived");
+		}
+		StudyPlan plan = studyPlanRepository.findByAimId(aim.getId())
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Confirm the plan before studying"));
+		if (plan.getStatus() != PlanStatus.CONFIRMED) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "Confirm the plan before studying");
+		}
+		return aim;
+	}
+
+	private String writeAnswers(List<StoredAnswer> answers) {
+		StringBuilder json = new StringBuilder("[");
+		for (int i = 0; i < answers.size(); i++) {
+			StoredAnswer answer = answers.get(i);
+			if (i > 0) {
+				json.append(',');
+			}
+			json.append("{\"questionId\":\"").append(answer.questionId()).append("\",\"selectedIndex\":")
+					.append(answer.selectedIndex() == null ? "null" : answer.selectedIndex())
+					.append(",\"flagged\":").append(answer.flagged())
+					.append(",\"correct\":").append(answer.correct())
+					.append('}');
+		}
+		json.append(']');
+		return json.toString();
+	}
+
+	private List<StoredAnswer> readAnswers(String json) {
+		List<StoredAnswer> answers = new ArrayList<>();
+		String body = json == null ? "" : json.trim();
+		if (body.length() < 2) {
+			return answers;
+		}
+		String inner = body.substring(1, body.length() - 1).trim();
+		if (inner.isEmpty()) {
+			return answers;
+		}
+		for (String part : inner.split("\\},\\{")) {
+			String item = part.replace("{", "").replace("}", "");
+			UUID questionId = null;
+			Integer selectedIndex = null;
+			boolean flagged = false;
+			boolean correct = false;
+			for (String field : item.split(",")) {
+				String[] pair = field.split(":", 2);
+				String key = pair[0].replace("\"", "").trim();
+				String value = pair[1].replace("\"", "").trim();
+				if ("questionId".equals(key)) {
+					questionId = UUID.fromString(value);
+				} else if ("selectedIndex".equals(key) && !"null".equals(value)) {
+					selectedIndex = Integer.valueOf(value);
+				} else if ("flagged".equals(key)) {
+					flagged = Boolean.parseBoolean(value);
+				} else if ("correct".equals(key)) {
+					correct = Boolean.parseBoolean(value);
+				}
+			}
+			answers.add(new StoredAnswer(questionId, selectedIndex, flagged, correct));
+		}
+		return answers;
+	}
+}

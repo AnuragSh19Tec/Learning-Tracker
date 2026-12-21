@@ -1,0 +1,18 @@
+package com.learningtracker.api;
+
+import java.time.LocalDate;
+import java.util.UUID;
+
+public record TodayStudyResponse(
+		UUID taskId,
+		String topic,
+		String task,
+		int minutes,
+		String status,
+		LocalDate taskDate,
+		boolean repeatDay,
+		boolean quizSubmitted,
+		boolean noteSubmitted,
+		String decision,
+		TodayTaskResponse nextTask) {
+}

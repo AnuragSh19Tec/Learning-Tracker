@@ -72,7 +72,8 @@ public class AimService {
 		Aim aim = aimRepository.findByUserIdAndStatus(user.getId(), AimStatus.ACTIVE)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No active aim"));
 		StudyPlan plan = studyPlanRepository.findByAimId(aim.getId()).orElse(null);
-		TodayTaskResponse today = dailyTaskRepository.findFirstByAimIdOrderByTaskDateAsc(aim.getId())
+		TodayTaskResponse today = dailyTaskRepository.findByAimIdAndStatus(aim.getId(), "PENDING")
+				.or(() -> dailyTaskRepository.findFirstByAimIdAndStatusOrderByTaskDateDesc(aim.getId(), "DONE"))
 				.map(task -> new TodayTaskResponse(task.getTopicTitle(), task.getTaskText(), task.getMinutes(), task.getStatus()))
 				.orElse(null);
 		return new ActiveAimResponse(

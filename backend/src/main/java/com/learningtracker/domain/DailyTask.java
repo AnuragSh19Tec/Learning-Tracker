@@ -36,10 +36,24 @@ public class DailyTask {
 	@Column(nullable = false, length = 20)
 	private String status;
 
+	@Column(nullable = false)
+	private boolean repeatDay;
+
 	protected DailyTask() {
 	}
 
 	public DailyTask(UUID aimId, UUID topicId, LocalDate taskDate, String topicTitle, String taskText, int minutes) {
+		this(aimId, topicId, taskDate, topicTitle, taskText, minutes, false);
+	}
+
+	public DailyTask(
+			UUID aimId,
+			UUID topicId,
+			LocalDate taskDate,
+			String topicTitle,
+			String taskText,
+			int minutes,
+			boolean repeatDay) {
 		this.id = UUID.randomUUID();
 		this.aimId = aimId;
 		this.topicId = topicId;
@@ -48,10 +62,23 @@ public class DailyTask {
 		this.taskText = taskText;
 		this.minutes = minutes;
 		this.status = "PENDING";
+		this.repeatDay = repeatDay;
 	}
 
 	public UUID getId() {
 		return id;
+	}
+
+	public UUID getAimId() {
+		return aimId;
+	}
+
+	public UUID getTopicId() {
+		return topicId;
+	}
+
+	public LocalDate getTaskDate() {
+		return taskDate;
 	}
 
 	public String getTopicTitle() {
@@ -68,5 +95,24 @@ public class DailyTask {
 
 	public String getStatus() {
 		return status;
+	}
+
+	public boolean isRepeatDay() {
+		return repeatDay;
+	}
+
+	public void complete() {
+		this.status = "DONE";
+	}
+
+	public void moveTo(LocalDate taskDate) {
+		this.taskDate = taskDate;
+	}
+
+	public void replaceTopic(UUID topicId, String topicTitle, String taskText, int minutes) {
+		this.topicId = topicId;
+		this.topicTitle = topicTitle;
+		this.taskText = taskText;
+		this.minutes = minutes;
 	}
 }
