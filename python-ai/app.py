@@ -15,15 +15,6 @@ from urllib.parse import urlparse
 HOST = "127.0.0.1"
 PORT = 8090
 
-SQL_JOIN_TOPICS = [
-    "Inner join",
-    "Left join",
-    "Right join",
-    "Full join",
-    "Join with filters",
-    "Practice set",
-]
-
 
 def question(prompt, a, b, c, d, correct_index, reason):
     return {
@@ -54,18 +45,32 @@ def parse_date(value: str) -> date:
     return datetime.strptime(value, "%Y-%m-%d").date()
 
 
+def study_days(today: date, end_date: date) -> int:
+    if end_date <= today:
+        return 1
+    return max(1, (end_date - today).days + 1)
+
+
+def outline(title: str, days: int) -> list[str]:
+    subject = title.strip() or "Study goal"
+    words = len(subject.split())
+    count = max(1, min(days, min(6, max(2, words + 2))))
+    if count == 1:
+        return [subject]
+    titles = [f"{subject}: foundations"]
+    for index in range(2, count):
+        titles.append(f"{subject}: practice {index - 1}")
+    titles.append(f"{subject}: review")
+    return titles
+
+
 def plan_topics(payload: dict) -> dict:
     title = str(payload.get("title", "")).strip()
     daily_minutes = int(payload.get("dailyMinutes", 20))
     end_date = parse_date(str(payload.get("endDate")))
     today = parse_date(str(payload.get("today", date.today().isoformat())))
-    days = max(1, (end_date - today).days)
-    normalized = title.lower()
-    if "sql" in normalized and "join" in normalized:
-        titles = SQL_JOIN_TOPICS[:]
-    else:
-        titles = [f"Start {title}", "Core ideas", "Worked examples", "Practice set"]
-    titles = titles[:days]
+    days = study_days(today, end_date)
+    titles = outline(title, days)[:days]
     return {
         "source": "python",
         "topics": [

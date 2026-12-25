@@ -16,7 +16,7 @@ public class Attempt {
 	@Id
 	private UUID id;
 
-	@Column(nullable = false, unique = true)
+	@Column(nullable = false)
 	private UUID dailyTaskId;
 
 	@Column(nullable = false)
@@ -75,5 +75,9 @@ public class Attempt {
 
 	public String getAnswersJson() {
 		return answersJson;
+	}
+
+	public Instant getSubmittedAt() {
+		return submittedAt;
 	}
 }

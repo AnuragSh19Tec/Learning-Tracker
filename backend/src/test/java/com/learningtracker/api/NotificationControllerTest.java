@@ -57,6 +57,9 @@ class NotificationControllerTest {
 						.getContentAsString())
 				.get("taskId").asText();
 
+		mockMvc.perform(post("/api/aims/" + aimId + "/today/session/finish").header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk());
+
 		mockMvc.perform(get("/api/aims/" + aimId + "/today/quiz").header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk());
 

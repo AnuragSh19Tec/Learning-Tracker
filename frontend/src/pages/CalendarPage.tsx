@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { fetchCalendar, type StudyDay } from '../api'
+import { formatDate, formatStatus } from '../format'
 
 export function CalendarPage() {
   const { aimId } = useParams()
@@ -20,17 +21,21 @@ export function CalendarPage() {
 
   return (
     <main className="page">
-      <p className="eyebrow">Checkpoint 5 · Calendar</p>
       <h1>Outcome calendar</h1>
       <p className="lead">Each past day shows the topic and one outcome. Today’s task stays on the dashboard.</p>
       <section className="card">
+        <div className="calendar-legend" aria-label="Outcome colours">
+          <span className="pill advanced">Advanced</span>
+          <span className="pill repeated">Repeated</span>
+          <span className="pill missed">Missed</span>
+        </div>
         {days.length === 0 && !error && <p>No past days yet.</p>}
         <div className="calendar-grid">
           {days.map((day) => (
             <article className={`calendar-cell ${day.outcome.toLowerCase()}`} key={`${day.date}-${day.topic}`}>
-              <p>{day.date}</p>
+              <p>{formatDate(day.date)}</p>
               <h2>{day.topic}</h2>
-              <strong>{day.outcome.toLowerCase()}</strong>
+              <strong className={`outcome ${day.outcome.toLowerCase()}`}>{formatStatus(day.outcome)}</strong>
             </article>
           ))}
         </div>

@@ -4,21 +4,22 @@ The build sequence is in [ROADMAP.md](ROADMAP.md). That roadmap is the checkpoin
 
 ## Goal
 
-Build a personal Learning Tracker with a React frontend and a Spring Boot backend. The learner sets one study aim, studies one topic a day, answers a short quiz, writes a learning note, and sees the next task. AI is added after that loop works. Python comes after Spring Boot and React.
+Build a personal Learning Tracker with a React frontend and a Spring Boot backend. The learner keeps active and past goals, creates a goal from a topic, edits the drafted plan, studies the current topic with a timer, takes a quiz, requizzes until 60%, writes required notes, then moves to the next topic. AI is called only by the backend. Python comes after Spring Boot and React.
 
 ## What the learner can do
 
 - Register and log in.
-- Create one active aim with an end date and daily minutes.
-- Review and confirm an ordered topic plan.
-- Open the dashboard on the aim history when study days already exist.
-- See today’s task on its own card.
+- Open a dashboard of active goals and past goals, and create a goal.
+- Create a goal with the topic only. The backend drafts the plan with a default end date 14 days ahead and 20 minutes a day.
+- Review, edit, drag to reorder, add, and remove topics, then Confirm and start.
+- Study the current topic with a timer, Stop, and Finish.
+- Take 3 to 5 multiple-choice questions after Finish.
+- Below 60%, requiz with a new question set until the score is at least 60%.
+- After a pass, write notes for that subtopic. Notes are required. Saving notes moves to the next topic.
 - Open a calendar of advanced, repeated, and missed days.
-- Take 3 to 5 multiple-choice questions.
-- On a repeat day, see a shorter task and the questions missed last time.
-- Write a learning note.
 - Copy or share the daily progress line.
-- After the aim starts, reorder or split only the topics still left.
+- After the goal starts, reorder or split only the topics still left. The unfinished topic stays first.
+- Open a past goal as read-only: plan, calendar, and notes history stay visible. Study and plan edits stay closed.
 
 ## Stack
 
@@ -51,45 +52,54 @@ Spring Boot
 
 Rules that stay in Spring Boot:
 
-- A learner has only one active aim.
-- A quiz score of 60% or higher is a pass.
-- A flagged question is left out of the score.
-- An attempt needs at least 3 valid questions.
-- An empty note is rejected.
-- A note under 20 words, or a note that only says "done", "revised", or "I studied", is VAGUE.
-- A pass and a CLEAR note advance to the next topic.
-- A fail or a VAGUE note repeats the topic with a shorter task.
-- A repeat day shows the questions missed on the previous attempt.
-- A missed day keeps the unfinished topic and the missed questions.
+- A learner may keep several active goals at the same time. Each goal has its own plan, study session, calendar, and remaining topics.
+- Past goals stay on the dashboard and are read-only.
+- Title-only create defaults the end date to today plus 14 days and daily minutes to 20. Optional date and minutes can still be sent.
 - End date must be after today.
 - Daily minutes must be between 10 and 120.
-- Before confirm, the whole plan can be edited.
+- Before confirm, the whole plan can be edited and reordered.
 - After start, only topics still left can be reordered or split.
 - Topics that already advanced, and days already on the calendar, stay as they are.
 - The unfinished topic stays next until it advances.
+- The quiz stays locked until the study session is finished.
+- A quiz score of 60% or higher is a pass.
+- A flagged question is left out of the score.
+- An attempt needs at least 3 valid questions.
+- A failed quiz does not open notes. The learner requizzes with a new 3 to 5 question set until they pass.
+- After a pass, notes are required. An empty note is rejected. Saving the note advances to the next topic.
+- A note under 20 words, or a note that only says "done", "revised", or "I studied", is VAGUE. VAGUE no longer blocks advance.
+- A missed calendar day keeps the unfinished topic.
 
-AI may draft the plan, write the day’s questions, review the note, and write the progress sentence. The quiz engine produces the score. The progress service uses the score and the note result. It does not ask the model whether to advance.
+AI may draft the plan, write the day’s questions, review the note, and write the progress sentence. The quiz engine produces the score. The progress service uses the score. It does not ask the model whether to advance.
 
 ## Screens
 
-1. Login and sign up.
-2. Dashboard: aim, days left, history, today’s task card, latest score, note result, streak, progress line.
-3. Aim setup and plan confirm.
-4. Topics still left: reorder and split.
-5. Daily study: task, quiz, missed questions on a repeat day, learning note.
-6. Outcome calendar, separate from today’s task card.
-7. Progress share: copy the line or open the WhatsApp link.
+1. Login and sign up. Signed-out pages show only Log in and Sign up.
+2. Dashboard: active goals and past goals, next topic, Continue, and create a goal.
+3. Goal setup with one field, What do you want to learn?, then the proposed plan.
+4. Plan review: edit topics, drag to reorder, keyboard move, Confirm and start.
+5. Study session: topic, timer, Stop, and Finish.
+6. Quiz and result. A fail shows Requiz. A pass opens notes.
+7. Notes for the current subtopic. Save, then the next topic or the dashboard.
+8. Topics still left: drag to reorder, keyboard move, and split.
+9. Outcome calendar, separate from the study session.
+10. Progress share: copy the line or open the WhatsApp link.
 
 ## First APIs
 
 - `POST /api/auth/register`
 - `POST /api/auth/login`
 - `POST /api/aims`
+- `GET /api/aims`
 - `POST /api/aims/{aimId}/plan`
 - `POST /api/aims/{aimId}/plan/confirm`
 - `GET /api/aims/{aimId}/today`
+- `POST /api/aims/{aimId}/today/session/start`
+- `POST /api/aims/{aimId}/today/session/stop`
+- `POST /api/aims/{aimId}/today/session/finish`
 - `GET /api/aims/{aimId}/today/quiz`
 - `POST /api/aims/{aimId}/today/quiz`
+- `POST /api/aims/{aimId}/today/quiz/retry`
 - `POST /api/aims/{aimId}/today/note`
 - `GET /api/aims/{aimId}/today/progress`
 - `GET /api/aims/{aimId}/dashboard`
@@ -119,7 +129,7 @@ Use this history as the acceptance example for Learn SQL joins, 20 minutes a day
 | 6 | Full join | Advanced |
 | 7 | Join with filters | Advanced |
 
-Today’s card stays separate, for example Practice set, 20 minutes, pending. Day 5 is the repeat study day: a shorter task, and the Right join questions missed on day 3.
+Today’s session stays separate, for example Practice set, 20 minutes, pending. A missed day keeps the unfinished topic.
 
 ## Build order
 
@@ -137,9 +147,10 @@ Today’s card stays separate, for example Practice set, 20 minutes, pending. Da
 
 ## Done when
 
-- A learner can finish one study day from login to the next task.
-- A week-old aim opens on the history above, with today’s task on its own card.
-- The calendar shows the same outcomes and stays separate from that card.
-- A repeat day shows the missed questions and a shorter task.
-- Topics still left can be reordered or split, and past days stay unchanged.
+- A learner can finish one study loop from login to the next topic: create from a topic, confirm, time the session, pass the quiz, and save notes.
+- The dashboard shows active goals and past goals.
+- A failed quiz offers a new question set until the score is at least 60%.
+- Notes stay closed until the quiz passes, and an empty note is rejected.
+- The calendar shows the same outcomes and stays separate from the study session.
+- Topics still left can be reordered or split, the unfinished topic stays first, and past days stay unchanged.
 - The frontend never holds the AI key.

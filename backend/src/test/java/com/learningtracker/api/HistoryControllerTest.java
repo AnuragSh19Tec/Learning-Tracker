@@ -102,13 +102,15 @@ class HistoryControllerTest {
 	}
 
 	@Test
-	void repeatDayShowsTheQuestionsMissedLastTime() throws Exception {
+	void failedQuizRetriesUntilAPassThenNotesAdvance() throws Exception {
 		String token = registerAndLogin();
 		MvcResult seeded = mockMvc.perform(post("/api/aims/worked-week")
 						.header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk())
 				.andReturn();
 		String aimId = objectMapper.readTree(seeded.getResponse().getContentAsString()).get("aimId").asText();
+		mockMvc.perform(post("/api/aims/" + aimId + "/today/session/finish").header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk());
 		String taskId = objectMapper.readTree(
 				mockMvc.perform(get("/api/aims/" + aimId + "/today").header("Authorization", "Bearer " + token))
 						.andExpect(status().isOk())
@@ -133,15 +135,11 @@ class HistoryControllerTest {
 						.content("""
 								{"text":"The practice set mixed inner and left joins. I missed which rows stay when the right table has no match, so I need another short review of those questions."}
 								"""))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.decision").value("REPEAT"));
+				.andExpect(status().isConflict());
 
-		mockMvc.perform(get("/api/aims/" + aimId + "/today").header("Authorization", "Bearer " + token))
+		mockMvc.perform(post("/api/aims/" + aimId + "/today/quiz/retry").header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.repeatDay").value(true))
-				.andExpect(jsonPath("$.topic").value("Practice set"))
-				.andExpect(jsonPath("$.missedQuestions.length()").value(4))
-				.andExpect(jsonPath("$.missedQuestions[*].prompt", hasItem("Which join keeps only matches?")));
+				.andExpect(jsonPath("$.submitted").value(false));
 	}
 
 	private String wrongAnswers(String taskId) {

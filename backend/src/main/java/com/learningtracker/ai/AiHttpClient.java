@@ -18,7 +18,7 @@ public class AiHttpClient {
 	public String postJson(String url, String apiKeyHeader, String apiKey, String body) {
 		try {
 			HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
-					.timeout(Duration.ofSeconds(30))
+					.timeout(Duration.ofSeconds(120))
 					.header("Content-Type", "application/json")
 					.POST(HttpRequest.BodyPublishers.ofString(body));
 			if (apiKeyHeader != null && apiKey != null && !apiKey.isBlank()) {
@@ -32,7 +32,7 @@ public class AiHttpClient {
 		} catch (IllegalStateException exception) {
 			throw exception;
 		} catch (Exception exception) {
-			throw new IllegalStateException("AI request failed", exception);
+			throw new IllegalStateException("AI request failed: " + exception.getMessage(), exception);
 		}
 	}
 }

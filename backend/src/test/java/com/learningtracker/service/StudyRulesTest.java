@@ -33,6 +33,7 @@ class StudyRulesTest {
 
 		assertThrows(ResponseStatusException.class, () -> StudyRules.validatePlanTopics(0, List.of(), 20));
 		assertThrows(ResponseStatusException.class, () -> StudyRules.validatePlanTopics(1, List.of(30), 20));
+		assertEquals(15, StudyRules.studyDays(today, today.plusDays(14)));
 	}
 
 	@Test
@@ -48,10 +49,10 @@ class StudyRulesTest {
 	}
 
 	@Test
-	void passAndClearAdvanceOtherwiseTheTopicRepeatsShorter() {
+	void passAdvancesEvenWhenTheNoteIsVague() {
 		assertEquals("ADVANCE", StudyRules.progressDecision(true, "CLEAR"));
 		assertEquals("REPEAT", StudyRules.progressDecision(false, "CLEAR"));
-		assertEquals("REPEAT", StudyRules.progressDecision(true, "VAGUE"));
+		assertEquals("ADVANCE", StudyRules.progressDecision(true, "VAGUE"));
 		assertEquals(10, StudyRules.shorterMinutes(20));
 		assertEquals(10, StudyRules.shorterMinutes(10));
 	}

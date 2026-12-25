@@ -27,18 +27,29 @@ export function LoginPage() {
 
   return (
     <main className="page">
-      <p className="eyebrow">Checkpoint 2 · Authentication</p>
       <h1>Log in</h1>
       <p className="lead">Sign in to open your learning dashboard.</p>
       {created && <p className="status ok">Account created. Log in to continue.</p>}
       <form className="card form" onSubmit={onSubmit}>
         <label>
           Email
-          <input value={email} onChange={(event) => setEmail(event.target.value)} type="email" required />
+          <input
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            type="email"
+            autoComplete="email"
+            required
+          />
         </label>
         <label>
           Password
-          <input value={password} onChange={(event) => setPassword(event.target.value)} type="password" required />
+          <input
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            type="password"
+            autoComplete="current-password"
+            required
+          />
         </label>
         {error && <p className="status error">{error}</p>}
         <button type="submit" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>

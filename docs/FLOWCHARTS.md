@@ -37,7 +37,7 @@ flowchart TD
 flowchart TD
   Dash[Dashboard] --> Create[Create an aim]
   Create --> Fields[Title, end date, daily minutes]
-  Fields --> Valid{Aim valid and no other active aim?}
+  Fields --> Valid{Aim valid?}
   Valid -->|No| Create
   Valid -->|Yes| Plan[Backend proposes ordered topics]
   Plan --> Edit[Learner may edit the plan]
@@ -51,14 +51,15 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  Open[Open dashboard] --> Aim{Active aim exists?}
-  Aim -->|No| Setup[Go to aim setup]
-  Aim -->|Yes| History{Study days already stored?}
-  History -->|Yes| ShowHistory[Show history at once]
+  Open[Open dashboard] --> Aims{Any active aims?}
+  Aims -->|No| Setup[Go to aim setup]
+  Aims -->|Yes| List[List every active aim]
+  List --> History{That aim already has study days?}
+  History -->|Yes| ShowHistory[Show that aim history]
   History -->|No| TodayOnly[Show the new aim]
-  ShowHistory --> Card[Show today's task on its own card]
+  ShowHistory --> Card[Show that aim's today task]
   TodayOnly --> Card
-  Card --> Actions[Open quiz, calendar, plan edits, or progress line]
+  Card --> Actions[Open quiz, calendar, remaining topics, or progress line]
 ```
 
 ## 5. Daily study

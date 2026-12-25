@@ -41,6 +41,11 @@ public class AimController {
 		return aimService.create(authentication.getName(), request);
 	}
 
+	@GetMapping
+	public java.util.List<ActiveAimResponse> list(Authentication authentication) {
+		return aimService.list(authentication.getName());
+	}
+
 	@GetMapping("/active")
 	public ActiveAimResponse active(Authentication authentication) {
 		return aimService.active(authentication.getName());

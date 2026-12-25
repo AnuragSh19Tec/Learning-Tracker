@@ -1,6 +1,7 @@
 package com.learningtracker.service;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -22,6 +23,13 @@ public final class StudyRules {
 		if (dailyMinutes < 10 || dailyMinutes > 120) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Daily minutes must be between 10 and 120");
 		}
+	}
+
+	public static int studyDays(LocalDate today, LocalDate endDate) {
+		if (today == null || endDate == null || !endDate.isAfter(today)) {
+			return 1;
+		}
+		return (int) Math.max(1, ChronoUnit.DAYS.between(today, endDate) + 1);
 	}
 
 	public static void validatePlanTopics(int topicCount, List<Integer> minutes, int dailyMinutes) {
@@ -50,7 +58,7 @@ public final class StudyRules {
 	}
 
 	public static String progressDecision(boolean passed, String noteResult) {
-		return passed && "CLEAR".equals(noteResult) ? "ADVANCE" : "REPEAT";
+		return passed ? "ADVANCE" : "REPEAT";
 	}
 
 	public static int shorterMinutes(int minutes) {

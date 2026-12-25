@@ -13,7 +13,10 @@ public record TodayStudyResponse(
 		LocalDate taskDate,
 		boolean repeatDay,
 		boolean quizSubmitted,
+		boolean quizPassed,
 		boolean noteSubmitted,
+		String sessionStatus,
+		int elapsedSeconds,
 		String decision,
 		TodayTaskResponse nextTask,
 		List<MissedQuestionResponse> missedQuestions) {

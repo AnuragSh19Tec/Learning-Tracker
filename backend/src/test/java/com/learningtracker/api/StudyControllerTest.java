@@ -44,6 +44,11 @@ class StudyControllerTest {
 				.andExpect(jsonPath("$.topic").value("Inner join"))
 				.andExpect(jsonPath("$.status").value("PENDING"));
 
+		mockMvc.perform(get("/api/aims/" + aimId + "/today/quiz").header("Authorization", "Bearer " + token))
+				.andExpect(status().isConflict());
+
+		finishSession(token, aimId);
+
 		MvcResult quiz = mockMvc.perform(get("/api/aims/" + aimId + "/today/quiz")
 						.header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk())
@@ -92,9 +97,10 @@ class StudyControllerTest {
 	}
 
 	@Test
-	void weakScoreOrVagueNoteCreatesAShorterRepeatTask() throws Exception {
+	void failedQuizNeedsARetryBeforeNotesAndThenAPassAdvances() throws Exception {
 		String token = registerAndLogin();
 		String aimId = startAim(token);
+		finishSession(token, aimId);
 		String taskId = objectMapper.readTree(
 				mockMvc.perform(get("/api/aims/" + aimId + "/today").header("Authorization", "Bearer " + token))
 						.andExpect(status().isOk())
@@ -105,6 +111,7 @@ class StudyControllerTest {
 
 		mockMvc.perform(get("/api/aims/" + aimId + "/today/quiz").header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk());
+		String firstQuestionId = questionRepository.findByDailyTaskIdOrderBySortOrderAsc(UUID.fromString(taskId)).get(0).getId().toString();
 
 		mockMvc.perform(post("/api/aims/" + aimId + "/today/quiz")
 						.header("Authorization", "Bearer " + token)
@@ -119,22 +126,41 @@ class StudyControllerTest {
 						.content("""
 								{"text":"I studied inner join with two tables and wrote why unmatched rows disappear. The ON clause decides which customer and order rows stay together in the result."}
 								"""))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.decision").value("REPEAT"))
-				.andExpect(jsonPath("$.nextTask.topic").value("Inner join"))
-				.andExpect(jsonPath("$.nextTask.minutes").value(10));
+				.andExpect(status().isConflict());
 
-		mockMvc.perform(get("/api/aims/" + aimId + "/today").header("Authorization", "Bearer " + token))
+		MvcResult retry = mockMvc.perform(post("/api/aims/" + aimId + "/today/quiz/retry")
+						.header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.topic").value("Inner join"))
-				.andExpect(jsonPath("$.repeatDay").value(true))
-				.andExpect(jsonPath("$.minutes").value(10));
+				.andExpect(jsonPath("$.submitted").value(false))
+				.andExpect(jsonPath("$.questions.length()").value(4))
+				.andReturn();
+		String retryQuestionId = objectMapper.readTree(retry.getResponse().getContentAsString()).get("questions").get(0).get("id").asText();
+		org.junit.jupiter.api.Assertions.assertNotEquals(firstQuestionId, retryQuestionId);
+
+		mockMvc.perform(post("/api/aims/" + aimId + "/today/quiz")
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(answersJson(taskId, true, false)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.passed").value(true));
+
+		mockMvc.perform(post("/api/aims/" + aimId + "/today/note")
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"text":"done"}
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.result").value("VAGUE"))
+				.andExpect(jsonPath("$.decision").value("ADVANCE"))
+				.andExpect(jsonPath("$.nextTask.topic").value("Left join"));
 	}
 
 	@Test
 	void flaggedQuestionsStayOutOfTheScoreAndNeedThreeValidAnswers() throws Exception {
 		String token = registerAndLogin();
 		String aimId = startAim(token);
+		finishSession(token, aimId);
 		String taskId = objectMapper.readTree(
 				mockMvc.perform(get("/api/aims/" + aimId + "/today").header("Authorization", "Bearer " + token))
 						.andReturn()
@@ -149,6 +175,13 @@ class StudyControllerTest {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(answersJson(taskId, true, true)))
 				.andExpect(status().isBadRequest());
+
+		mockMvc.perform(post("/api/aims/" + aimId + "/today/quiz")
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(answersJson(taskId, true, false)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.passed").value(true));
 
 		mockMvc.perform(post("/api/aims/" + aimId + "/today/note")
 						.header("Authorization", "Bearer " + token)
@@ -195,6 +228,14 @@ class StudyControllerTest {
 								"""))
 				.andExpect(status().isOk());
 		return aimId;
+	}
+
+	private void finishSession(String token, String aimId) throws Exception {
+		mockMvc.perform(post("/api/aims/" + aimId + "/today/session/start").header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk());
+		mockMvc.perform(post("/api/aims/" + aimId + "/today/session/finish").header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.sessionStatus").value("FINISHED"));
 	}
 
 	private String registerAndLogin() throws Exception {

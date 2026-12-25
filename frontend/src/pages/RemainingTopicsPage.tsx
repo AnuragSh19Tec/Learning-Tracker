@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { fetchPlan, saveRemaining, splitTopic, type Topic } from '../api'
+import { fetchAims, fetchPlan, saveRemaining, splitTopic, type Topic } from '../api'
+import { moveItem } from '../reorder'
 
 export function RemainingTopicsPage() {
   const { aimId } = useParams()
   const [topics, setTopics] = useState<Topic[]>([])
+  const [editable, setEditable] = useState(true)
   const [splitId, setSplitId] = useState('')
   const [firstTitle, setFirstTitle] = useState('')
   const [secondTitle, setSecondTitle] = useState('')
+  const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -17,25 +20,21 @@ export function RemainingTopicsPage() {
     if (!aimId) {
       return
     }
-    fetchPlan(aimId)
-      .then((plan) => setTopics(plan.topics))
+    Promise.all([fetchPlan(aimId), fetchAims()])
+      .then(([plan, aims]) => {
+        setTopics(plan.topics)
+        setEditable(aims.find((aim) => aim.aimId === aimId)?.status !== 'ARCHIVED')
+      })
       .catch((err: unknown) => {
         setError(err instanceof Error ? err.message : 'Could not load the topics still left')
       })
   }, [aimId])
 
-  async function move(index: number, direction: -1 | 1) {
+  async function persistOrder(nextRemaining: Topic[]) {
     if (!aimId) {
       return
     }
-    const nextIndex = index + direction
-    if (index === 0 || nextIndex <= 0 || nextIndex >= remaining.length) {
-      return
-    }
-    const ids = remaining.map((topic) => topic.id).filter((id): id is string => Boolean(id))
-    const swap = ids[index]
-    ids[index] = ids[nextIndex]
-    ids[nextIndex] = swap
+    const ids = nextRemaining.map((topic) => topic.id).filter((id): id is string => Boolean(id))
     setBusy(true)
     setError('')
     try {
@@ -46,6 +45,23 @@ export function RemainingTopicsPage() {
     } finally {
       setBusy(false)
     }
+  }
+
+  async function move(index: number, direction: -1 | 1) {
+    const nextIndex = index + direction
+    if (index === 0 || nextIndex <= 0 || nextIndex >= remaining.length) {
+      return
+    }
+    await persistOrder(moveItem(remaining, index, nextIndex))
+  }
+
+  async function dropOn(index: number) {
+    if (dragIndex === null || dragIndex === 0 || index === 0) {
+      setDragIndex(null)
+      return
+    }
+    await persistOrder(moveItem(remaining, dragIndex, index))
+    setDragIndex(null)
   }
 
   async function onSplit() {
@@ -72,22 +88,43 @@ export function RemainingTopicsPage() {
 
   return (
     <main className="page">
-      <p className="eyebrow">Checkpoint 5 · Topics still left</p>
       <h1>Topics still left</h1>
-      <p className="lead">Reorder or split only the remaining topics. The unfinished topic stays next, and past days stay unchanged.</p>
-      <section className="card">
+      <p className="lead">
+        {editable
+          ? 'Drag to reorder or split remaining topics. The unfinished topic stays first, and past days stay unchanged.'
+          : 'This past goal is read-only. The unfinished topic stayed first, and past days stay unchanged.'}
+      </p>
+      <section className="plan-board">
         <ol className="topic-list">
           {remaining.map((topic, index) => (
-            <li key={topic.id ?? topic.order}>
-              <span>{topic.title}</span>
+            <li
+              key={topic.id ?? topic.order}
+              className={dragIndex === index ? 'dragging' : undefined}
+              draggable={editable && index > 0 && !busy}
+              onDragStart={() => setDragIndex(index)}
+              onDragOver={(event) => {
+                if (editable && index > 0) {
+                  event.preventDefault()
+                }
+              }}
+              onDrop={(event) => {
+                event.preventDefault()
+                if (editable) {
+                  void dropOn(index)
+                }
+              }}
+              onDragEnd={() => setDragIndex(null)}
+            >
+              {editable && index > 0 && <span className="drag-handle" aria-hidden="true">Drag</span>}
+              <span className="topic-title">{topic.title}</span>
               <span>{topic.minutes} min</span>
-              {index > 0 && (
+              {editable && index > 0 && (
                 <>
                   <button type="button" className="secondary" disabled={busy} onClick={() => move(index, -1)}>Up</button>
                   <button type="button" className="secondary" disabled={busy || index === remaining.length - 1} onClick={() => move(index, 1)}>Down</button>
                 </>
               )}
-              {topic.id && (
+              {editable && topic.id && (
                 <button
                   type="button"
                   disabled={busy}
@@ -103,7 +140,7 @@ export function RemainingTopicsPage() {
             </li>
           ))}
         </ol>
-        {splitId && (
+        {editable && splitId && (
           <form
             className="form"
             onSubmit={(event) => {

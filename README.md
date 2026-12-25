@@ -1,6 +1,6 @@
 # Learning Tracker
 
-A personal study tracker. One learner keeps one active aim, follows a daily plan, takes a short quiz, writes what they understood, and gets the next task from that evidence.
+A personal study tracker. One learner can keep several active aims, follow a daily plan for each, take a short quiz, write what they understood, and get the next task from that evidence.
 
 ## Stack
 
@@ -60,7 +60,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. Sign up or log in, create one aim or load the worked week, then use the dashboard history, today’s task, the calendar, the topics still left, and the progress line. Console reminders print in the backend log and do not need an email account. Plan, quiz, and note review stay on the same screens and call Spring Boot. The browser never holds an AI key.
+Open `http://localhost:5173`. Sign up or log in, create one or more aims or load the worked week, then use the dashboard history, today’s task, the calendar, the topics still left, and the progress line. Console reminders print in the backend log and do not need an email account. Plan, quiz, and note review stay on the same screens and call Spring Boot. The browser never holds an AI key.
 
 Health check: `http://localhost:8081/api/health`.
 
@@ -86,4 +86,4 @@ The worked week is the acceptance check. After login, load Learn SQL joins and c
 
 ## Specification
 
-The product rules are in the Learning Tracker System specification: one aim, a daily task, a quiz of 3 to 5 questions, a learning note, dashboard history, an outcome calendar, missed questions on a repeat day, edits to the topics still left, and a shareable progress line.
+The product rules are in the Learning Tracker System specification, with this app now allowing several active aims: a daily task per aim, a quiz of 3 to 5 questions, a learning note, dashboard history, an outcome calendar, missed questions on a repeat day, edits to the topics still left, and a shareable progress line.

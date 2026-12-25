@@ -111,26 +111,70 @@ public class StudyService {
 	}
 
 	@Transactional
-	public QuizResponse quiz(String email, UUID aimId) {
+	public TodayStudyResponse startSession(String email, UUID aimId) {
 		Aim aim = requireStartedAim(email, aimId);
 		historyService.catchUpMissedDays(aim);
 		DailyTask task = requirePendingTask(aim.getId());
+		task.startSession();
+		return toToday(task, null);
+	}
+
+	@Transactional
+	public TodayStudyResponse stopSession(String email, UUID aimId) {
+		Aim aim = requireStartedAim(email, aimId);
+		DailyTask task = requirePendingTask(aim.getId());
+		task.stopSession();
+		return toToday(task, null);
+	}
+
+	@Transactional
+	public TodayStudyResponse finishSession(String email, UUID aimId) {
+		Aim aim = requireStartedAim(email, aimId);
+		DailyTask task = requirePendingTask(aim.getId());
+		task.finishSession();
+		return toToday(task, null);
+	}
+
+	@Transactional
+	public QuizResponse quiz(String email, UUID aimId) {
+		Aim aim = requireStartedAim(email, aimId);
+		historyService.catchUpMissedDays(aim);
+		DailyTask task = requirePendingTaskForUpdate(aim.getId());
+		requireFinishedSession(task);
 		List<Question> questions = ensureQuestions(aim, task);
-		Attempt attempt = attemptRepository.findByDailyTaskId(task.getId()).orElse(null);
+		Attempt attempt = latestAttempt(task.getId());
+		boolean submitted = attemptMatchesQuestions(attempt, questions);
 		return new QuizResponse(
-				attempt != null,
+				submitted,
 				questions.stream().map(this::toQuizQuestion).toList(),
-				attempt == null ? null : toQuizResult(questions, attempt));
+				submitted ? toQuizResult(questions, attempt) : null);
+	}
+
+	@Transactional
+	public QuizResponse retryQuiz(String email, UUID aimId) {
+		Aim aim = requireStartedAim(email, aimId);
+		DailyTask task = requirePendingTaskForUpdate(aim.getId());
+		requireFinishedSession(task);
+		Attempt latest = latestAttempt(task.getId());
+		if (latest == null || latest.isPassed()) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "Retry is only available after a failed quiz");
+		}
+		questionRepository.deleteByDailyTaskId(task.getId());
+		questionRepository.flush();
+		List<Question> questions = ensureQuestions(aim, task);
+		return new QuizResponse(false, questions.stream().map(this::toQuizQuestion).toList(), null);
 	}
 
 	@Transactional
 	public QuizResultResponse submitQuiz(String email, UUID aimId, QuizSubmitRequest request) {
 		Aim aim = requireStartedAim(email, aimId);
-		DailyTask task = requirePendingTask(aim.getId());
-		if (attemptRepository.findByDailyTaskId(task.getId()).isPresent()) {
+		DailyTask task = requirePendingTaskForUpdate(aim.getId());
+		requireFinishedSession(task);
+		List<Question> questions = ensureQuestions(aim, task);
+		Attempt latest = latestAttempt(task.getId());
+		if (attemptMatchesQuestions(latest, questions)) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "The quiz is already submitted");
 		}
-		List<Question> questions = ensureQuestions(aim, task);
 		Map<UUID, QuizAnswerRequest> answers = request.answers().stream()
 				.collect(Collectors.toMap(QuizAnswerRequest::questionId, Function.identity(), (left, right) -> left));
 		List<StoredAnswer> stored = new ArrayList<>();
@@ -176,8 +220,13 @@ public class StudyService {
 	public NoteResponse submitNote(String email, UUID aimId, NoteRequest request) {
 		Aim aim = requireStartedAim(email, aimId);
 		DailyTask task = requirePendingTask(aim.getId());
-		Attempt attempt = attemptRepository.findByDailyTaskId(task.getId())
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Submit the quiz before the note"));
+		Attempt attempt = latestAttempt(task.getId());
+		if (attempt == null) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "Submit the quiz before the note");
+		}
+		if (!attempt.isPassed()) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "Pass the quiz before the note");
+		}
 		if (learningNoteRepository.findByDailyTaskId(task.getId()).isPresent()) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "The note is already submitted");
 		}
@@ -215,8 +264,10 @@ public class StudyService {
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No progress line yet"));
 		DailyTask task = dailyTaskRepository.findById(decision.getDailyTaskId())
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No daily task yet"));
-		Attempt attempt = attemptRepository.findByDailyTaskId(task.getId())
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No quiz result yet"));
+		Attempt attempt = latestAttempt(task.getId());
+		if (attempt == null) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No quiz result yet");
+		}
 		LearningNote note = learningNoteRepository.findByDailyTaskId(task.getId())
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No learning note yet"));
 		DailyTask pending = pendingTask(aim.getId());
@@ -236,7 +287,7 @@ public class StudyService {
 
 	@Transactional(readOnly = true)
 	public com.learningtracker.api.ProgressShareResponse share(String email, UUID aimId) {
-		Aim aim = requireStartedAim(email, aimId);
+		Aim aim = requireReadableAim(email, aimId);
 		ProgressReport report = progressReportRepository.findFirstByAimIdOrderByCreatedAtDesc(aim.getId())
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No progress line yet"));
 		return new com.learningtracker.api.ProgressShareResponse(
@@ -264,6 +315,11 @@ public class StudyService {
 
 	List<Question> ensureQuestions(Aim aim, DailyTask task) {
 		List<Question> existing = questionRepository.findByDailyTaskIdOrderBySortOrderAsc(task.getId());
+		if (existing.size() > 5 || (!existing.isEmpty() && existing.size() < 3)) {
+			questionRepository.deleteByDailyTaskId(task.getId());
+			questionRepository.flush();
+			existing = List.of();
+		}
 		if (!existing.isEmpty()) {
 			return existing;
 		}
@@ -298,13 +354,14 @@ public class StudyService {
 						}
 					}
 				}
+				List<Question> repeatQuestions = questionRepository.findByDailyTaskIdOrderBySortOrderAsc(task.getId());
+				if (repeatQuestions.size() > 5) {
+					repeatQuestions.subList(5, repeatQuestions.size()).forEach(questionRepository::delete);
+				}
 				return questionRepository.findByDailyTaskIdOrderBySortOrderAsc(task.getId());
 			}
 		}
-		List<GeneratedQuestion> generated = quizGenerator.generate(aim, task);
-		if (generated.size() < 3 || generated.size() > 5) {
-			throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "A quiz needs 3 to 5 questions");
-		}
+		List<GeneratedQuestion> generated = clampQuiz(quizGenerator.generate(aim, task));
 		int order = 1;
 		for (GeneratedQuestion item : generated) {
 			questionRepository.save(new Question(
@@ -356,7 +413,10 @@ public class StudyService {
 	}
 
 	private TodayStudyResponse toToday(DailyTask task, TodayTaskResponse nextTask) {
-		boolean quizSubmitted = attemptRepository.findByDailyTaskId(task.getId()).isPresent();
+		List<Question> questions = questionRepository.findByDailyTaskIdOrderBySortOrderAsc(task.getId());
+		Attempt latest = latestAttempt(task.getId());
+		boolean quizSubmitted = attemptMatchesQuestions(latest, questions);
+		boolean quizPassed = latest != null && latest.isPassed();
 		boolean noteSubmitted = learningNoteRepository.findByDailyTaskId(task.getId()).isPresent();
 		String decision = progressDecisionRepository.findByDailyTaskId(task.getId())
 				.map(ProgressDecision::getDecision)
@@ -375,7 +435,10 @@ public class StudyService {
 				task.getTaskDate(),
 				task.isRepeatDay(),
 				quizSubmitted,
+				quizPassed,
 				noteSubmitted,
+				task.getSessionStatus(),
+				task.currentElapsedSeconds(),
 				decision,
 				nextTask,
 				missed);
@@ -436,20 +499,62 @@ public class StudyService {
 		return task;
 	}
 
+	private DailyTask requirePendingTaskForUpdate(UUID aimId) {
+		DailyTask task = dailyTaskRepository.findByAimIdAndStatusForUpdate(aimId, "PENDING").orElse(null);
+		if (task == null) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No pending task for today");
+		}
+		return task;
+	}
+
 	Aim requireStartedAim(String email, UUID aimId) {
+		Aim aim = requireReadableAim(email, aimId);
+		if (aim.getStatus() != AimStatus.ACTIVE) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "Aim is archived");
+		}
+		return aim;
+	}
+
+	private Aim requireReadableAim(String email, UUID aimId) {
 		User user = userRepository.findByEmail(email)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required"));
 		Aim aim = aimRepository.findByIdAndUserId(aimId, user.getId())
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Aim not found"));
-		if (aim.getStatus() != AimStatus.ACTIVE) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "Aim is archived");
-		}
 		StudyPlan plan = studyPlanRepository.findByAimId(aim.getId())
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Confirm the plan before studying"));
 		if (plan.getStatus() != PlanStatus.CONFIRMED) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Confirm the plan before studying");
 		}
 		return aim;
+	}
+
+	private DailyTask requireFinishedSession(DailyTask task) {
+		if (!task.isSessionFinished()) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "Finish the study session before the quiz");
+		}
+		return task;
+	}
+
+	private Attempt latestAttempt(UUID taskId) {
+		return attemptRepository.findFirstByDailyTaskIdOrderBySubmittedAtDesc(taskId).orElse(null);
+	}
+
+	private boolean attemptMatchesQuestions(Attempt attempt, List<Question> questions) {
+		if (attempt == null || questions.isEmpty()) {
+			return false;
+		}
+		java.util.Set<UUID> current = questions.stream().map(Question::getId).collect(Collectors.toSet());
+		return readAnswers(attempt.getAnswersJson()).stream().anyMatch(answer -> current.contains(answer.questionId()));
+	}
+
+	private List<GeneratedQuestion> clampQuiz(List<GeneratedQuestion> generated) {
+		if (generated == null || generated.size() < 3) {
+			throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "A quiz needs 3 to 5 questions");
+		}
+		if (generated.size() > 5) {
+			return generated.subList(0, 5);
+		}
+		return generated;
 	}
 
 	private String writeAnswers(List<StoredAnswer> answers) {

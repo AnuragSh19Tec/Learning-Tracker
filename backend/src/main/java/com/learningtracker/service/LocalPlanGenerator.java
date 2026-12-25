@@ -1,10 +1,8 @@
 package com.learningtracker.service;
 
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 import org.springframework.stereotype.Service;
 
@@ -13,22 +11,10 @@ import com.learningtracker.domain.Aim;
 @Service
 public class LocalPlanGenerator implements IPlanGenerator {
 
-	private static final List<String> SQL_JOIN_TOPICS = List.of(
-			"Inner join",
-			"Left join",
-			"Right join",
-			"Full join",
-			"Join with filters",
-			"Practice set");
-
 	@Override
 	public List<GeneratedTopic> generate(Aim aim) {
-		int days = (int) ChronoUnit.DAYS.between(LocalDate.now(), aim.getEndDate());
-		int count = Math.max(1, days);
-		List<String> titles = titlesFor(aim.getTitle());
-		if (titles.size() > count) {
-			titles = titles.subList(0, count);
-		}
+		int days = StudyRules.studyDays(LocalDate.now(), aim.getEndDate());
+		List<String> titles = outline(aim.getTitle(), days);
 		List<GeneratedTopic> topics = new ArrayList<>();
 		for (int i = 0; i < titles.size(); i++) {
 			topics.add(new GeneratedTopic(i + 1, titles.get(i), aim.getDailyMinutes()));
@@ -36,15 +22,27 @@ public class LocalPlanGenerator implements IPlanGenerator {
 		return topics;
 	}
 
-	private List<String> titlesFor(String aimTitle) {
-		String normalized = aimTitle.toLowerCase(Locale.ROOT);
-		if (normalized.contains("sql") && normalized.contains("join")) {
-			return new ArrayList<>(SQL_JOIN_TOPICS);
+	static List<String> outline(String aimTitle, int days) {
+		String subject = aimTitle == null ? "" : aimTitle.trim();
+		if (subject.isEmpty()) {
+			subject = "Study goal";
 		}
-		return new ArrayList<>(List.of(
-				"Start " + aimTitle,
-				"Core ideas",
-				"Worked examples",
-				"Practice set"));
+		int count = Math.max(1, Math.min(days, suggestedCount(subject, days)));
+		List<String> titles = new ArrayList<>();
+		if (count == 1) {
+			titles.add(subject);
+			return titles;
+		}
+		titles.add(subject + ": foundations");
+		for (int i = 2; i < count; i++) {
+			titles.add(subject + ": practice " + (i - 1));
+		}
+		titles.add(subject + ": review");
+		return titles;
+	}
+
+	private static int suggestedCount(String subject, int days) {
+		int words = subject.split("\\s+").length;
+		return Math.min(days, Math.max(2, Math.min(6, words + 2)));
 	}
 }

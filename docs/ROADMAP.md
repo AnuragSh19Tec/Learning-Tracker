@@ -12,7 +12,7 @@ The browser talks only to Spring Boot. Quiz scoring, the repeat-or-advance rule,
 |---|---|---|
 | 1 | Foundation | Both apps run, and the React screen can read the Spring Boot health API |
 | 2 | Database and authentication | A learner can register, log in, and receive a JWT |
-| 3 | Aim and study plan | One active aim can be created, planned, and confirmed |
+| 3 | Aim and study plan | Several active aims can be created, planned, edited, and confirmed |
 | 4 | Daily study loop | Task, quiz, note, score, and advance or repeat work for one day |
 | 5 | History and plan edits | Dashboard history, calendar, missed questions, and topics still left |
 | 6 | Notifications and share | Reminders and the daily progress line |
@@ -127,7 +127,7 @@ Store learners in MySQL and protect later APIs with JWT.
 
 ### Purpose
 
-Let the learner set one study aim and confirm an ordered plan.
+Let the learner set one or more study aims and confirm an ordered plan for each.
 
 ### In scope
 
@@ -135,18 +135,18 @@ Let the learner set one study aim and confirm an ordered plan.
 - `POST /api/aims` with title, end date, and daily minutes.
 - Update end date or daily minutes.
 - Archive an aim.
-- Only one aim may be `ACTIVE`.
+- Several aims may be `ACTIVE` at the same time. Each aim keeps its own plan.
 - `POST /api/aims/{aimId}/plan` proposes ordered topics.
 - The plan stays editable until confirm.
 - `POST /api/aims/{aimId}/plan/confirm` saves the plan and creates the first daily task.
-- Until AI is added, the plan generator returns a local ordered list. The SQL joins example is the sample plan.
+- The plan generator drafts ordered topics from the aim title and date window. The worked week keeps Learn SQL joins as fixture history.
 
 ### Rules
 
 - End date must be after today.
 - Daily minutes must be between 10 and 120.
 - The plan must contain at least one topic.
-- A new aim is rejected while another aim is active.
+- A new aim may be created while another aim is active.
 
 ### Frontend
 
@@ -156,7 +156,7 @@ Let the learner set one study aim and confirm an ordered plan.
 
 ### Done when
 
-- The learner can create one aim, review the plan, confirm it, and see the first topic ready for the next checkpoint.
+- The learner can create several aims, review and edit each plan, confirm it, and see that aim’s first topic ready for the daily loop.
 
 ---
 

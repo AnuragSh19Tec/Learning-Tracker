@@ -33,7 +33,7 @@ public class FallbackAIService implements IAIService {
 		try {
 			return primary.generatePlan(aim);
 		} catch (RuntimeException exception) {
-			log.warn("AI plan generation failed for provider {}. Using the local plan.", primary.provider());
+			log.warn("AI plan generation failed for provider {}. Using the local plan. {}", primary.provider(), exception.getMessage());
 			return local.generatePlan(aim);
 		}
 	}
@@ -43,7 +43,7 @@ public class FallbackAIService implements IAIService {
 		try {
 			return primary.generateQuiz(aim, task);
 		} catch (RuntimeException exception) {
-			log.warn("AI quiz generation failed for provider {}. Using the local quiz.", primary.provider());
+			log.warn("AI quiz generation failed for provider {}. Using the local quiz. {}", primary.provider(), exception.getMessage());
 			return local.generateQuiz(aim, task);
 		}
 	}
@@ -53,7 +53,7 @@ public class FallbackAIService implements IAIService {
 		try {
 			return primary.reviewNote(text);
 		} catch (RuntimeException exception) {
-			log.warn("AI note review failed for provider {}. Using the local note review.", primary.provider());
+			log.warn("AI note review failed for provider {}. Using the local note review. {}", primary.provider(), exception.getMessage());
 			return local.reviewNote(text);
 		}
 	}

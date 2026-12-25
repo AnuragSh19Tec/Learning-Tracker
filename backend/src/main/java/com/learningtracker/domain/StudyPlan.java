@@ -23,6 +23,9 @@ public class StudyPlan {
 	@Column(nullable = false, length = 20)
 	private PlanStatus status;
 
+	@Column(length = 2000)
+	private String overflowTitles;
+
 	protected StudyPlan() {
 	}
 
@@ -46,5 +49,14 @@ public class StudyPlan {
 
 	public void confirm() {
 		this.status = PlanStatus.CONFIRMED;
+		this.overflowTitles = null;
+	}
+
+	public String getOverflowTitles() {
+		return overflowTitles;
+	}
+
+	public void setOverflowTitles(String overflowTitles) {
+		this.overflowTitles = overflowTitles;
 	}
 }

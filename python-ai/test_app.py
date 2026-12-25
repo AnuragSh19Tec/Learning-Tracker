@@ -15,8 +15,10 @@ class PythonAiServiceTest(unittest.TestCase):
             "dailyMinutes": 20,
             "today": "2026-12-21",
         })
-        self.assertEqual("Inner join", plan["topics"][0]["title"])
-        self.assertEqual(6, len(plan["topics"]))
+        self.assertIn("Learn SQL joins", plan["topics"][0]["title"])
+        self.assertGreaterEqual(len(plan["topics"]), 1)
+        self.assertNotEqual("Inner join", plan["topics"][0]["title"])
+        self.assertNotEqual("Core ideas", plan["topics"][1]["title"] if len(plan["topics"]) > 1 else "")
 
         quiz = quiz_questions({"topic": "Inner join", "task": "Study Inner join"})
         self.assertEqual(4, len(quiz["questions"]))

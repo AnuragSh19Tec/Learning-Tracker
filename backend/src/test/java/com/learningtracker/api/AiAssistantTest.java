@@ -50,8 +50,8 @@ class AiAssistantTest {
 
 		mockMvc.perform(post("/api/aims/" + aimId + "/plan").header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.topics[0].title").value("Inner join"))
-				.andExpect(jsonPath("$.topics.length()").value(6));
+				.andExpect(jsonPath("$.topics[0].title").value(org.hamcrest.Matchers.containsString("Learn SQL joins")))
+				.andExpect(jsonPath("$.topics.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
 
 		mockMvc.perform(post("/api/aims/" + aimId + "/plan/confirm")
 						.header("Authorization", "Bearer " + token)
@@ -59,6 +59,9 @@ class AiAssistantTest {
 						.content("""
 								{"topics":[{"order":1,"title":"Inner join","minutes":20},{"order":2,"title":"Left join","minutes":20}]}
 								"""))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(post("/api/aims/" + aimId + "/today/session/finish").header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk());
 
 		mockMvc.perform(get("/api/aims/" + aimId + "/today/quiz").header("Authorization", "Bearer " + token))

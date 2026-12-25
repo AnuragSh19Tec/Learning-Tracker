@@ -24,7 +24,7 @@ public class GeminiAIService implements IAIService {
 			AiHttpClient httpClient,
 			AiJson aiJson,
 			@Value("${app.ai.gemini.api-key:}") String apiKey,
-			@Value("${app.ai.gemini.model:gemini-2.0-flash}") String model) {
+			@Value("${app.ai.gemini.model:gemini-3.6-flash}") String model) {
 		this.httpClient = httpClient;
 		this.aiJson = aiJson;
 		this.apiKey = apiKey;

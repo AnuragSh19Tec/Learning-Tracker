@@ -29,6 +29,21 @@ public class TodayController {
 		return studyService.today(authentication.getName(), aimId);
 	}
 
+	@PostMapping("/session/start")
+	public TodayStudyResponse startSession(Authentication authentication, @PathVariable UUID aimId) {
+		return studyService.startSession(authentication.getName(), aimId);
+	}
+
+	@PostMapping("/session/stop")
+	public TodayStudyResponse stopSession(Authentication authentication, @PathVariable UUID aimId) {
+		return studyService.stopSession(authentication.getName(), aimId);
+	}
+
+	@PostMapping("/session/finish")
+	public TodayStudyResponse finishSession(Authentication authentication, @PathVariable UUID aimId) {
+		return studyService.finishSession(authentication.getName(), aimId);
+	}
+
 	@GetMapping("/quiz")
 	public QuizResponse quiz(Authentication authentication, @PathVariable UUID aimId) {
 		return studyService.quiz(authentication.getName(), aimId);
@@ -40,6 +55,11 @@ public class TodayController {
 			@PathVariable UUID aimId,
 			@Valid @RequestBody QuizSubmitRequest request) {
 		return studyService.submitQuiz(authentication.getName(), aimId, request);
+	}
+
+	@PostMapping("/quiz/retry")
+	public QuizResponse retryQuiz(Authentication authentication, @PathVariable UUID aimId) {
+		return studyService.retryQuiz(authentication.getName(), aimId);
 	}
 
 	@PostMapping("/note")

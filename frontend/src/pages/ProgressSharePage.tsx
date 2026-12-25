@@ -39,7 +39,6 @@ export function ProgressSharePage() {
 
   return (
     <main className="page">
-      <p className="eyebrow">Checkpoint 7 · Progress share</p>
       <h1>Daily progress line</h1>
       <p className="lead">The line uses the topic, the quiz score, and one sentence from the note.</p>
       <section className="card">

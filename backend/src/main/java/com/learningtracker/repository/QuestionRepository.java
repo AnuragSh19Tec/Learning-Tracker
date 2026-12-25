@@ -10,4 +10,6 @@ import com.learningtracker.domain.Question;
 public interface QuestionRepository extends JpaRepository<Question, UUID> {
 
 	List<Question> findByDailyTaskIdOrderBySortOrderAsc(UUID dailyTaskId);
+
+	void deleteByDailyTaskId(UUID dailyTaskId);
 }

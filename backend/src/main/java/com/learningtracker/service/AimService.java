@@ -1,6 +1,8 @@
 package com.learningtracker.service;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -58,32 +60,29 @@ public class AimService {
 	@Transactional
 	public AimCreatedResponse create(String email, CreateAimRequest request) {
 		User user = requireUser(email);
-		StudyRules.validateAim(request.endDate(), request.dailyMinutes(), LocalDate.now());
-		if (aimRepository.findByUserIdAndStatus(user.getId(), AimStatus.ACTIVE).isPresent()) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "Archive the current aim before creating a new one");
-		}
-		Aim aim = aimRepository.save(new Aim(user.getId(), request.title().trim(), request.endDate(), request.dailyMinutes()));
+		LocalDate endDate = request.endDate() == null ? LocalDate.now().plusDays(14) : request.endDate();
+		int dailyMinutes = request.dailyMinutes() == null ? 20 : request.dailyMinutes();
+		StudyRules.validateAim(endDate, dailyMinutes, LocalDate.now());
+		Aim aim = aimRepository.save(new Aim(user.getId(), request.title().trim(), endDate, dailyMinutes));
 		return new AimCreatedResponse(aim.getId(), aim.getStatus().name());
+	}
+
+	@Transactional(readOnly = true)
+	public List<ActiveAimResponse> list(String email) {
+		User user = requireUser(email);
+		return aimRepository.findByUserIdOrderByCreatedAtAsc(user.getId()).stream()
+				.map(this::toActive)
+				.toList();
 	}
 
 	@Transactional(readOnly = true)
 	public ActiveAimResponse active(String email) {
 		User user = requireUser(email);
-		Aim aim = aimRepository.findByUserIdAndStatus(user.getId(), AimStatus.ACTIVE)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No active aim"));
-		StudyPlan plan = studyPlanRepository.findByAimId(aim.getId()).orElse(null);
-		TodayTaskResponse today = dailyTaskRepository.findByAimIdAndStatus(aim.getId(), "PENDING")
-				.or(() -> dailyTaskRepository.findFirstByAimIdAndStatusOrderByTaskDateDesc(aim.getId(), "DONE"))
-				.map(task -> new TodayTaskResponse(task.getTopicTitle(), task.getTaskText(), task.getMinutes(), task.getStatus()))
-				.orElse(null);
-		return new ActiveAimResponse(
-				aim.getId(),
-				aim.getTitle(),
-				aim.getEndDate(),
-				aim.getDailyMinutes(),
-				aim.getStatus().name(),
-				plan == null ? null : plan.getStatus().name(),
-				today);
+		List<Aim> aims = aimRepository.findByUserIdAndStatusOrderByCreatedAtAsc(user.getId(), AimStatus.ACTIVE);
+		if (aims.isEmpty()) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No active aim");
+		}
+		return toActive(aims.get(aims.size() - 1));
 	}
 
 	@Transactional
@@ -96,7 +95,7 @@ public class AimService {
 		}
 		StudyRules.validateAim(request.endDate(), request.dailyMinutes(), LocalDate.now());
 		aim.update(request.endDate(), request.dailyMinutes());
-		return active(email);
+		return toActive(aim);
 	}
 
 	@Transactional
@@ -114,9 +113,11 @@ public class AimService {
 		if (plan.getStatus() == PlanStatus.CONFIRMED) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "The plan is already confirmed");
 		}
-		replaceTopics(plan, planGenerator.generate(aim).stream()
+		PlanFitter.FittedPlan fitted = PlanFitter.fit(planGenerator.generate(aim), aim, LocalDate.now());
+		replaceTopics(plan, fitted.topics().stream()
 				.map(topic -> new TopicRequest(topic.order(), topic.title(), topic.minutes()))
 				.toList());
+		plan.setOverflowTitles(writeOverflow(fitted.overflow()));
 		return toPlanResponse(plan);
 	}
 
@@ -139,6 +140,7 @@ public class AimService {
 		}
 		validateTopics(request.topics(), aim.getDailyMinutes());
 		replaceTopics(plan, request.topics());
+		plan.setOverflowTitles(null);
 		return toPlanResponse(plan);
 	}
 
@@ -168,7 +170,23 @@ public class AimService {
 				first.getTitle(),
 				"Study " + first.getTitle() + " for " + first.getMinutes() + " minutes",
 				first.getMinutes()));
-		return active(email);
+		return toActive(aim);
+	}
+
+	private ActiveAimResponse toActive(Aim aim) {
+		StudyPlan plan = studyPlanRepository.findByAimId(aim.getId()).orElse(null);
+		TodayTaskResponse today = dailyTaskRepository.findByAimIdAndStatus(aim.getId(), "PENDING")
+				.or(() -> dailyTaskRepository.findFirstByAimIdAndStatusOrderByTaskDateDesc(aim.getId(), "DONE"))
+				.map(task -> new TodayTaskResponse(task.getTopicTitle(), task.getTaskText(), task.getMinutes(), task.getStatus()))
+				.orElse(null);
+		return new ActiveAimResponse(
+				aim.getId(),
+				aim.getTitle(),
+				aim.getEndDate(),
+				aim.getDailyMinutes(),
+				aim.getStatus().name(),
+				plan == null ? null : plan.getStatus().name(),
+				today);
 	}
 
 	private void replaceTopics(StudyPlan plan, List<TopicRequest> topics) {
@@ -188,7 +206,7 @@ public class AimService {
 						topic.getMinutes(),
 						topic.getStatus().name()))
 				.toList();
-		return new PlanResponse(plan.getStatus().name(), topics);
+		return new PlanResponse(plan.getStatus().name(), topics, readOverflow(plan.getOverflowTitles()));
 	}
 
 	private void validateTopics(List<TopicRequest> topics, int dailyMinutes) {
@@ -217,5 +235,19 @@ public class AimService {
 	private User requireUser(String email) {
 		return userRepository.findByEmail(email)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required"));
+	}
+
+	private String writeOverflow(List<String> overflow) {
+		if (overflow == null || overflow.isEmpty()) {
+			return null;
+		}
+		return String.join("\n", overflow);
+	}
+
+	private List<String> readOverflow(String overflowTitles) {
+		if (overflowTitles == null || overflowTitles.isBlank()) {
+			return List.of();
+		}
+		return new ArrayList<>(Arrays.asList(overflowTitles.split("\\R")));
 	}
 }

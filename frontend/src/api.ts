@@ -85,6 +85,7 @@ export type Topic = {
 export type PlanResponse = {
   status: string
   topics: Topic[]
+  overflow?: string[]
 }
 
 export type ActiveAim = {
@@ -95,6 +96,20 @@ export type ActiveAim = {
   status: string
   planStatus: string | null
   today: { topic: string; task: string; minutes: number; status: string } | null
+}
+
+const LAST_AIM_KEY = 'learning-tracker-last-aim'
+
+export function rememberAim(aimId: string) {
+  localStorage.setItem(LAST_AIM_KEY, aimId)
+}
+
+export function lastAimId() {
+  return localStorage.getItem(LAST_AIM_KEY)
+}
+
+export async function fetchAims() {
+  return (await authorized('/api/aims')) as ActiveAim[]
 }
 
 export async function fetchActiveAim() {
@@ -114,10 +129,14 @@ export async function fetchActiveAim() {
   return (await response.json()) as ActiveAim
 }
 
-export async function createAim(title: string, endDate: string, dailyMinutes: number) {
+export async function archiveAim(aimId: string) {
+  await authorized(`/api/aims/${aimId}/archive`, { method: 'POST' })
+}
+
+export async function createAim(title: string) {
   return (await authorized('/api/aims', {
     method: 'POST',
-    body: JSON.stringify({ title, endDate, dailyMinutes }),
+    body: JSON.stringify({ title }),
   })) as { aimId: string; status: string }
 }
 
@@ -152,7 +171,10 @@ export type TodayStudy = {
   taskDate: string
   repeatDay: boolean
   quizSubmitted: boolean
+  quizPassed: boolean
   noteSubmitted: boolean
+  sessionStatus: string
+  elapsedSeconds: number
   decision: string | null
   nextTask: { topic: string; task: string; minutes: number; status: string } | null
   missedQuestions: { prompt: string; options: string[] }[]
@@ -242,6 +264,18 @@ export async function fetchToday(aimId: string) {
   return (await authorized(`/api/aims/${aimId}/today`)) as TodayStudy
 }
 
+export async function startSession(aimId: string) {
+  return (await authorized(`/api/aims/${aimId}/today/session/start`, { method: 'POST' })) as TodayStudy
+}
+
+export async function stopSession(aimId: string) {
+  return (await authorized(`/api/aims/${aimId}/today/session/stop`, { method: 'POST' })) as TodayStudy
+}
+
+export async function finishSession(aimId: string) {
+  return (await authorized(`/api/aims/${aimId}/today/session/finish`, { method: 'POST' })) as TodayStudy
+}
+
 export async function fetchQuiz(aimId: string) {
   return (await authorized(`/api/aims/${aimId}/today/quiz`)) as QuizResponse
 }
@@ -254,6 +288,10 @@ export async function submitQuiz(
     method: 'POST',
     body: JSON.stringify({ answers }),
   })) as QuizResult
+}
+
+export async function retryQuiz(aimId: string) {
+  return (await authorized(`/api/aims/${aimId}/today/quiz/retry`, { method: 'POST' })) as QuizResponse
 }
 
 export async function submitNote(aimId: string, text: string) {

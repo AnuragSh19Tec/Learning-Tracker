@@ -1,5 +1,7 @@
 package com.learningtracker.domain;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -39,6 +41,15 @@ public class DailyTask {
 	@Column(nullable = false)
 	private boolean repeatDay;
 
+	@Column
+	private Integer elapsedSeconds;
+
+	@Column(length = 20)
+	private String sessionStatus;
+
+	@Column
+	private Instant sessionStartedAt;
+
 	protected DailyTask() {
 	}
 
@@ -63,6 +74,8 @@ public class DailyTask {
 		this.minutes = minutes;
 		this.status = "PENDING";
 		this.repeatDay = repeatDay;
+		this.elapsedSeconds = 0;
+		this.sessionStatus = "IDLE";
 	}
 
 	public UUID getId() {
@@ -101,6 +114,48 @@ public class DailyTask {
 		return repeatDay;
 	}
 
+	public int currentElapsedSeconds() {
+		int stored = elapsedSeconds == null ? 0 : elapsedSeconds;
+		if ("RUNNING".equals(getSessionStatus()) && sessionStartedAt != null) {
+			stored += (int) Math.max(0, Duration.between(sessionStartedAt, Instant.now()).getSeconds());
+		}
+		return stored;
+	}
+
+	public String getSessionStatus() {
+		return sessionStatus == null || sessionStatus.isBlank() ? "IDLE" : sessionStatus;
+	}
+
+	public boolean isSessionFinished() {
+		return "FINISHED".equals(getSessionStatus());
+	}
+
+	public void startSession() {
+		if (isSessionFinished()) {
+			return;
+		}
+		if ("RUNNING".equals(getSessionStatus())) {
+			return;
+		}
+		sessionStatus = "RUNNING";
+		sessionStartedAt = Instant.now();
+		if (elapsedSeconds == null) {
+			elapsedSeconds = 0;
+		}
+	}
+
+	public void stopSession() {
+		captureElapsed();
+		if (!isSessionFinished()) {
+			sessionStatus = "PAUSED";
+		}
+	}
+
+	public void finishSession() {
+		captureElapsed();
+		sessionStatus = "FINISHED";
+	}
+
 	public void complete() {
 		this.status = "DONE";
 	}
@@ -114,5 +169,10 @@ public class DailyTask {
 		this.topicTitle = topicTitle;
 		this.taskText = taskText;
 		this.minutes = minutes;
+	}
+
+	private void captureElapsed() {
+		elapsedSeconds = currentElapsedSeconds();
+		sessionStartedAt = null;
 	}
 }

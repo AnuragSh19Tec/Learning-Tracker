@@ -94,8 +94,10 @@ public class HistoryService {
 
 	@Transactional
 	public DashboardResponse dashboard(String email, UUID aimId) {
-		Aim aim = requireStartedAim(email, aimId);
-		catchUpMissedDays(aim);
+		Aim aim = requireReadableAim(email, aimId);
+		if (aim.getStatus() == AimStatus.ACTIVE) {
+			catchUpMissedDays(aim);
+		}
 		List<StudyDayResponse> history = history(aim.getId());
 		DailyTask pending = pendingTask(aim.getId());
 		TodayTaskResponse today = pending == null
@@ -111,7 +113,7 @@ public class HistoryService {
 				.map(ProgressReport::getProgressLine)
 				.orElse(null);
 		if (latest != null) {
-			Attempt attempt = attemptRepository.findByDailyTaskId(latest.getDailyTaskId()).orElse(null);
+			Attempt attempt = attemptRepository.findFirstByDailyTaskIdOrderBySubmittedAtDesc(latest.getDailyTaskId()).orElse(null);
 			LearningNote note = learningNoteRepository.findByDailyTaskId(latest.getDailyTaskId()).orElse(null);
 			DailyTask task = dailyTaskRepository.findById(latest.getDailyTaskId()).orElse(null);
 			if (attempt != null) {
@@ -143,8 +145,10 @@ public class HistoryService {
 
 	@Transactional
 	public CalendarResponse calendar(String email, UUID aimId) {
-		Aim aim = requireStartedAim(email, aimId);
-		catchUpMissedDays(aim);
+		Aim aim = requireReadableAim(email, aimId);
+		if (aim.getStatus() == AimStatus.ACTIVE) {
+			catchUpMissedDays(aim);
+		}
 		return new CalendarResponse(history(aim.getId()));
 	}
 
@@ -216,7 +220,11 @@ public class HistoryService {
 	@Transactional
 	public ActiveAimResponse seedWorkedWeek(String email) {
 		User user = requireUser(email);
-		aimRepository.findByUserIdAndStatus(user.getId(), AimStatus.ACTIVE).ifPresent(Aim::archive);
+		for (Aim existing : aimRepository.findByUserIdAndStatusOrderByCreatedAtAsc(user.getId(), AimStatus.ACTIVE)) {
+			if ("Learn SQL joins".equalsIgnoreCase(existing.getTitle())) {
+				existing.archive();
+			}
+		}
 		Aim aim = aimRepository.save(new Aim(user.getId(), "Learn SQL joins", LocalDate.now().plusDays(14), 20));
 		StudyPlan plan = studyPlanRepository.save(new StudyPlan(aim.getId()));
 		List<String> titles = List.of(
@@ -337,7 +345,7 @@ public class HistoryService {
 						topic.getMinutes(),
 						topic.getStatus().name()))
 				.toList();
-		return new PlanResponse(plan.getStatus().name(), topics);
+		return new PlanResponse(plan.getStatus().name(), topics, List.of());
 	}
 
 	private TodayTaskResponse toTask(DailyTask task) {
@@ -358,12 +366,17 @@ public class HistoryService {
 	}
 
 	private Aim requireStartedAim(String email, UUID aimId) {
-		User user = requireUser(email);
-		Aim aim = aimRepository.findByIdAndUserId(aimId, user.getId())
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Aim not found"));
+		Aim aim = requireReadableAim(email, aimId);
 		if (aim.getStatus() != AimStatus.ACTIVE) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Aim is archived");
 		}
+		return aim;
+	}
+
+	private Aim requireReadableAim(String email, UUID aimId) {
+		User user = requireUser(email);
+		Aim aim = aimRepository.findByIdAndUserId(aimId, user.getId())
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Aim not found"));
 		confirmedPlan(aim.getId());
 		return aim;
 	}

@@ -1,7 +1,6 @@
 package com.learningtracker.ai;
 
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 
 import com.learningtracker.domain.Aim;
 import com.learningtracker.domain.DailyTask;
@@ -12,23 +11,25 @@ public final class AiPrompts {
 	}
 
 	public static String plan(Aim aim) {
-		int days = Math.max(1, (int) ChronoUnit.DAYS.between(LocalDate.now(), aim.getEndDate()));
+		int days = com.learningtracker.service.StudyRules.studyDays(LocalDate.now(), aim.getEndDate());
 		return """
 				Create an ordered study plan as JSON only.
 				Aim title: %s
 				End date: %s
 				Daily minutes: %d
 				Available study days: %d
+				Break this exact subject into real study topics. Do not use a generic template.
+				Each topic is one study day. Each minutes value must be between 10 and %d.
 				Return {"topics":[{"title":"...","minutes":%d}]}
-				Use at most %d topics. Each minutes value must be between 10 and %d.
+				Use at most %d topics.
 				""".formatted(
 				aim.getTitle(),
 				aim.getEndDate(),
 				aim.getDailyMinutes(),
 				days,
 				aim.getDailyMinutes(),
-				days,
-				aim.getDailyMinutes());
+				aim.getDailyMinutes(),
+				days);
 	}
 
 	public static String quiz(Aim aim, DailyTask task) {
