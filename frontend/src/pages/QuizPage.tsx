@@ -9,6 +9,7 @@ import {
   type QuizResult,
   type TodayStudy,
 } from '../api'
+import { WaitPanel } from '../WaitPanel'
 
 export function QuizPage() {
   const { aimId } = useParams()
@@ -109,7 +110,17 @@ export function QuizPage() {
   if (!today && !error) {
     return (
       <main className="page">
-        <p>Loading the quiz…</p>
+        <h1>Quiz</h1>
+        <WaitPanel
+          title="Writing questions for this topic"
+          detail="The quiz opens when the questions are ready. A score of 60% or higher opens notes."
+          prompt="Meanwhile, name one idea you remember from this study session."
+          steps={[
+            'Reading the topic you just studied',
+            'Writing 3 to 5 questions',
+            'Checking that each question has a clear answer',
+          ]}
+        />
       </main>
     )
   }
@@ -123,6 +134,7 @@ export function QuizPage() {
         </p>
       )}
 
+      {!(busy && quizResult && !quizResult.passed) && (
       <section className="card">
         {questions.map((question) => (
           <fieldset className="question" key={question.id} disabled={Boolean(quizResult)}>
@@ -158,8 +170,22 @@ export function QuizPage() {
           </button>
         )}
       </section>
+      )}
 
-      {quizResult && (
+      {busy && quizResult && !quizResult.passed && (
+        <WaitPanel
+          title={`Writing a new quiz for ${today?.topic ?? 'this topic'}`}
+          detail="A new set of questions is being prepared for this topic."
+          prompt="Meanwhile, write the point that felt least clear in the last quiz."
+          steps={[
+            'Leaving the last attempt behind',
+            'Writing a new set of questions',
+            'Checking that each question has a clear answer',
+          ]}
+        />
+      )}
+
+      {quizResult && !(busy && !quizResult.passed) && (
         <section className="card">
           <h2>Quiz result</h2>
           <p className={quizResult.passed ? 'status ok' : 'status error'}>
