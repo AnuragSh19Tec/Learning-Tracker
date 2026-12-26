@@ -158,12 +158,39 @@
   margin-top: 8px;
 }
 
-.drag-handle {
-  min-width: 3.2rem;
-  color: var(--color-text-muted);
-  font-size: 13px;
+.drag-handle,
+.drag-handle-spacer {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-heading);
+  font: inherit;
+  font-size: 14px;
   font-weight: 700;
+}
+
+button.drag-handle {
   cursor: grab;
+}
+
+button.drag-handle:hover:not(:disabled) {
+  background: var(--color-advanced);
+  color: var(--color-accent);
+}
+
+button.drag-handle:active:not(:disabled) {
+  cursor: grabbing;
+}
+
+.drag-handle-spacer {
+  visibility: hidden;
 }
 
 .topic-list li.dragging {
@@ -407,7 +434,8 @@ button.ghost:hover:not(:disabled) {
 }
 
 .topic-list input {
-  flex: 1;
+  flex: 1 1 12rem;
+  min-width: 0;
 }
 
 .topic-list .minutes-input {
@@ -416,9 +444,18 @@ button.ghost:hover:not(:disabled) {
 }
 
 .topic-actions {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
   gap: 8px;
+  align-items: center;
+  margin-left: auto;
+}
+
+.topic-minutes {
+  min-width: 4.5rem;
+  color: var(--color-heading);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .overflow-list {
@@ -452,7 +489,8 @@ button.ghost:hover:not(:disabled) {
 }
 
 .topic-title {
-  flex: 1;
+  flex: 1 1 12rem;
+  min-width: 0;
   color: var(--color-heading);
   font-weight: 600;
 }
@@ -627,6 +665,14 @@ button.ghost:hover:not(:disabled) {
   .history-list li {
     grid-template-columns: 1fr;
     gap: 4px;
+  }
+
+  .topic-actions {
+    margin-left: 0;
+  }
+
+  .topic-title {
+    flex-basis: calc(100% - 4.5rem);
   }
 
   dl div {

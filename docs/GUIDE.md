@@ -96,7 +96,7 @@ Signed-out pages show only Log in and Sign up.
 1. Click **Create a goal**.
 2. Type what you want to learn, for example `Learn DSA`.
 3. Click **Propose plan**.
-4. The backend drafts topics. You can edit titles and minutes, drag to reorder, add, or remove.
+4. The backend drafts topics. You can edit titles and minutes, drag to reorder or use the drag handle with the arrow keys, add, or remove.
 5. Click **Confirm and start**.
 
 The first topic becomes the first study session. You can keep more than one goal active.
@@ -115,7 +115,7 @@ The first topic becomes the first study session. You can keep more than one goal
 ### Other screens
 
 - **Plan**: view the topic list. After start, the confirmed plan is read-only.
-- **Topics still left**: drag or use Up and Down to reorder remaining topics. The unfinished topic stays first. You can split a remaining topic.
+- **Topics still left**: drag remaining topics, or focus a drag handle and use the arrow keys. The unfinished topic stays first. You can split a remaining topic.
 - **Calendar**: past days show advanced, repeated, or missed.
 - **Notes history**: copy the progress line or open the WhatsApp share link.
 - **Archive**: moves a goal to Past goals. A past goal stays readable. Study and plan edits stay closed.

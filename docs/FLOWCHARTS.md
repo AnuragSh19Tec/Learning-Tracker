@@ -69,7 +69,7 @@ flowchart TD
   Create --> Topic[Type the topic only]
   Topic --> Draft[Backend drafts ordered topics]
   Draft --> Edit[Edit titles minutes add or remove]
-  Edit --> Order[Drag to reorder or use Up and Down]
+  Edit --> Order[Drag to reorder or use arrow keys on the drag handle]
   Order --> Confirm{Confirm and start?}
   Confirm -->|No| Edit
   Confirm -->|Yes| First[Create the first daily task]

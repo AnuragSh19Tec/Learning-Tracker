@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type KeyboardEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { confirmPlan, fetchAims, fetchPlan, rememberAim, savePlan, type Topic } from '../api'
 import { moveItem } from '../reorder'
 
 function resequence(topics: Topic[]) {
   return topics.map((topic, index) => ({ ...topic, order: index + 1 }))
+}
+
+function withRowId(topic: Topic): Topic {
+  return topic.id ? topic : { ...topic, id: crypto.randomUUID() }
 }
 
 export function PlanPage() {
@@ -27,7 +31,7 @@ export function PlanPage() {
     Promise.all([fetchPlan(aimId), fetchAims()])
       .then(([plan, aims]) => {
         const aim = aims.find((item) => item.aimId === aimId)
-        setTopics(plan.topics)
+        setTopics(plan.topics.map(withRowId))
         setOverflow(plan.overflow ?? [])
         setStatus(plan.status)
         setAimStatus(aim?.status ?? 'ACTIVE')
@@ -56,8 +60,19 @@ export function PlanPage() {
     setDragIndex(null)
   }
 
+  function onHandleKeyDown(index: number, event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      move(index, -1)
+    }
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      move(index, 1)
+    }
+  }
+
   function addTopic(title = '') {
-    setTopics((current) => resequence([...current, { order: current.length + 1, title, minutes: dailyMinutes }]))
+    setTopics((current) => resequence([...current, withRowId({ order: current.length + 1, title, minutes: dailyMinutes })]))
   }
 
   function addOverflow(title: string) {
@@ -93,7 +108,7 @@ export function PlanPage() {
       <h1>Review the plan</h1>
       <p className="lead">
         {editable
-          ? 'Edit topics, drag to reorder, then confirm and start. The first topic becomes the first study session.'
+          ? 'Edit topics, drag to reorder or use the drag handle with the arrow keys, then confirm and start. The first topic becomes the first study session.'
           : aimStatus === 'ARCHIVED'
             ? 'This past goal is read-only. The plan stays visible, and study stays closed.'
             : 'This plan is confirmed. After start, only topics still left can be reordered or split.'}
@@ -103,7 +118,7 @@ export function PlanPage() {
         <ol className="topic-list">
           {topics.map((topic, index) => (
             <li
-              key={`${topic.id ?? 'new'}-${topic.order}`}
+              key={topic.id ?? topic.order}
               className={dragIndex === index ? 'dragging' : undefined}
               draggable={editable}
               onDragStart={() => setDragIndex(index)}
@@ -120,7 +135,17 @@ export function PlanPage() {
               }}
               onDragEnd={() => setDragIndex(null)}
             >
-              {editable && <span className="drag-handle" aria-hidden="true">Drag</span>}
+              {editable && (
+                <button
+                  type="button"
+                  className="drag-handle"
+                  data-reorder-id={topic.id}
+                  aria-label={`Reorder ${topic.title || `topic ${topic.order}`}`}
+                  onKeyDown={(event) => onHandleKeyDown(index, event)}
+                >
+                  Drag
+                </button>
+              )}
               <input
                 value={topic.title}
                 onChange={(event) => updateTopic(topic.order, { title: event.target.value })}
@@ -140,12 +165,6 @@ export function PlanPage() {
               <span>min</span>
               {editable && (
                 <span className="topic-actions">
-                  <button type="button" className="secondary" onClick={() => move(index, -1)} disabled={index === 0}>
-                    Up
-                  </button>
-                  <button type="button" className="secondary" onClick={() => move(index, 1)} disabled={index === topics.length - 1}>
-                    Down
-                  </button>
                   <button type="button" className="secondary" onClick={() => removeTopic(topic.order)} disabled={topics.length < 2}>
                     Remove
                   </button>

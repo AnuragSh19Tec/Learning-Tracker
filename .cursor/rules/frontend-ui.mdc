@@ -1,0 +1,15 @@
+---
+description: Frontend UI conventions for Learning Tracker pages, CSS, and controls.
+globs: frontend/src/**/*.{tsx,ts,css}
+alwaysApply: false
+---
+
+# Frontend UI
+
+Follow `.cursor/skills/ui-change/SKILL.md` and `.cursor/skills/ui-change/design-system.md`.
+
+- Tokens live in `frontend/src/index.css`. Shared controls live in `frontend/src/App.css`.
+- Buttons use the existing `button`, `button.secondary`, `button.ghost`, `.button-link`, and `.button-stable` styles.
+- Keep one primary action per screen. Do not add a second control for an action drag already covers unless the user asks.
+- Plan and remaining-topic lists stay reorderable by drag. Before confirm, topics must also stay movable with the keyboard.
+- Do not add a new UI library, icon set, or parallel token file unless the user asks.

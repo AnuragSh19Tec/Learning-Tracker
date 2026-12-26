@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type KeyboardEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { fetchAims, fetchPlan, saveRemaining, splitTopic, type Topic } from '../api'
 import { moveItem } from '../reorder'
@@ -30,7 +30,16 @@ export function RemainingTopicsPage() {
       })
   }, [aimId])
 
-  async function persistOrder(nextRemaining: Topic[]) {
+  function focusHandle(topicId: string | undefined) {
+    if (!topicId) {
+      return
+    }
+    window.setTimeout(() => {
+      document.querySelector<HTMLButtonElement>(`[data-reorder-id="${topicId}"]`)?.focus()
+    }, 0)
+  }
+
+  async function persistOrder(nextRemaining: Topic[], focusId?: string) {
     if (!aimId) {
       return
     }
@@ -44,6 +53,7 @@ export function RemainingTopicsPage() {
       setError(err instanceof Error ? err.message : 'Could not reorder the topics')
     } finally {
       setBusy(false)
+      focusHandle(focusId)
     }
   }
 
@@ -52,7 +62,7 @@ export function RemainingTopicsPage() {
     if (index === 0 || nextIndex <= 0 || nextIndex >= remaining.length) {
       return
     }
-    await persistOrder(moveItem(remaining, index, nextIndex))
+    await persistOrder(moveItem(remaining, index, nextIndex), remaining[index]?.id)
   }
 
   async function dropOn(index: number) {
@@ -62,6 +72,17 @@ export function RemainingTopicsPage() {
     }
     await persistOrder(moveItem(remaining, dragIndex, index))
     setDragIndex(null)
+  }
+
+  function onHandleKeyDown(index: number, event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      void move(index, -1)
+    }
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      void move(index, 1)
+    }
   }
 
   async function onSplit() {
@@ -91,7 +112,7 @@ export function RemainingTopicsPage() {
       <h1>Topics still left</h1>
       <p className="lead">
         {editable
-          ? 'Drag to reorder or split remaining topics. The unfinished topic stays first, and past days stay unchanged.'
+          ? 'Drag to reorder remaining topics, or focus a drag handle and use the arrow keys. The unfinished topic stays first, and past days stay unchanged. You can split a remaining topic.'
           : 'This past goal is read-only. The unfinished topic stayed first, and past days stay unchanged.'}
       </p>
       <section className="plan-board">
@@ -115,27 +136,36 @@ export function RemainingTopicsPage() {
               }}
               onDragEnd={() => setDragIndex(null)}
             >
-              {editable && index > 0 && <span className="drag-handle" aria-hidden="true">Drag</span>}
-              <span className="topic-title">{topic.title}</span>
-              <span>{topic.minutes} min</span>
               {editable && index > 0 && (
-                <>
-                  <button type="button" className="secondary" disabled={busy} onClick={() => move(index, -1)}>Up</button>
-                  <button type="button" className="secondary" disabled={busy || index === remaining.length - 1} onClick={() => move(index, 1)}>Down</button>
-                </>
-              )}
-              {editable && topic.id && (
                 <button
                   type="button"
+                  className="drag-handle"
+                  data-reorder-id={topic.id}
+                  aria-label={`Reorder ${topic.title}`}
                   disabled={busy}
-                  onClick={() => {
-                    setSplitId(topic.id ?? '')
-                    setFirstTitle(`${topic.title} part 1`)
-                    setSecondTitle(`${topic.title} part 2`)
-                  }}
+                  onKeyDown={(event) => onHandleKeyDown(index, event)}
                 >
-                  Split
+                  Drag
                 </button>
+              )}
+              {editable && index === 0 && <span className="drag-handle-spacer" aria-hidden="true">Drag</span>}
+              <span className="topic-title">{topic.title}</span>
+              <span className="topic-minutes">{topic.minutes} min</span>
+              {editable && topic.id && (
+                <span className="topic-actions">
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      setSplitId(topic.id ?? '')
+                      setFirstTitle(`${topic.title} part 1`)
+                      setSecondTitle(`${topic.title} part 2`)
+                    }}
+                  >
+                    Split
+                  </button>
+                </span>
               )}
             </li>
           ))}
