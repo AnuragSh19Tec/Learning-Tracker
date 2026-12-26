@@ -1,0 +1,56 @@
+:root {
+  --color-text: #333f48;
+  --color-text-muted: #5c6b73;
+  --color-text-lead: #3d4c55;
+  --color-heading: #1b3a4b;
+  --color-accent: #0f6e6e;
+  --color-accent-hover: #0c5b5b;
+  --color-accent-contrast: #ffffff;
+  --color-secondary: #1b3a4b;
+  --color-secondary-hover: #152e3c;
+  --color-error: #9b2c2c;
+  --color-page: #f4f7f8;
+  --color-surface: #ffffff;
+  --color-border: #d5dee2;
+  --color-border-strong: #b7c5cb;
+  --color-advanced: #e7f4f4;
+  --color-repeated: #fff4df;
+  --color-missed: #f8e8e8;
+  --color-readonly: #f7fbfb;
+  --color-focus: #0f6e6e;
+  --shadow-card: 0 10px 30px rgb(27 58 75 / 0.06);
+  --radius-card: 16px;
+  --radius-control: 10px;
+  font-family: "Segoe UI", Calibri, sans-serif;
+  color: var(--color-text);
+  background: var(--color-page);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

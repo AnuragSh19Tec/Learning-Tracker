@@ -1,25 +1,49 @@
 # Learning Tracker
 
-A personal study tracker. One learner keeps one active aim, follows a daily plan, takes a short quiz, writes what they understood, and gets the next task from that evidence.
+A personal study tracker. A learner keeps active and past goals, creates a goal from a topic, edits the drafted plan, studies with a timer, takes a quiz, requizzes until 60%, writes notes, then moves to the next topic.
 
-## Stack
+The browser talks only to Spring Boot. Quiz scoring, the advance decision, and stored history stay in the backend. The AI key never goes to React.
 
-| Part | Choice | When |
-|---|---|---|
-| Frontend | React, Vite, TypeScript | First |
-| Backend | Spring Boot | First |
-| Database | Relational SQL | First |
-| AI | Called from the backend | After the daily loop works |
-| Python | Later service, behind the same AI interface | After Spring Boot and React |
+## Start here
 
-The browser talks only to Spring Boot. Scoring, the repeat-or-advance rule, and stored history stay in the backend.
+| Doc | What it is for |
+|---|---|
+| [Guide](docs/GUIDE.md) | How to start the app and how a learner uses it |
+| [Flowcharts](docs/FLOWCHARTS.md) | How the application works, step by step |
+| [Technical notes](docs/TECHNICAL.md) | Stack, ports, architecture, and rules |
+| [API](docs/API.md) | Endpoint list |
+| [Plan](docs/PLAN.md) | Product rules |
+| [Roadmap](docs/ROADMAP.md) | Checkpoint history |
 
-## Documents
+## Quick start
 
-- [Project plan](docs/PLAN.md)
-- [Flowcharts](docs/FLOWCHARTS.md)
-- [Frontend ideas](docs/FRONTEND-IDEAS.md)
+Need Java 21, Node.js, and MySQL on `127.0.0.1:3306`.
 
-## Specification
+1. Create the database:
 
-The product rules are in the Learning Tracker System specification: one aim, a daily task, a quiz of 3 to 5 questions, a learning note, dashboard history, an outcome calendar, missed questions on a repeat day, and edits to the topics still left.
+```sql
+CREATE DATABASE IF NOT EXISTS learning_tracker;
+```
+
+2. Copy `backend/src/main/resources/application-local.properties.example` to `application-local.properties` and set the MySQL password.
+
+3. Start the backend:
+
+```powershell
+cd backend
+.\mvnw.cmd spring-boot:run
+```
+
+4. Start the frontend in a second terminal:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+5. Open `http://localhost:5173`. Sign up, create a goal such as `Learn DSA`, confirm the plan, then study.
+
+Health check: `http://localhost:8081/api/health`.
+
+The full start guide, including optional Gemini and Python, is in [docs/GUIDE.md](docs/GUIDE.md).

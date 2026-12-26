@@ -1,0 +1,17 @@
+---
+description: UI and frontend changes follow the project ui-change skill, Unslop canon, and live screen checks.
+alwaysApply: true
+---
+
+# Learning Tracker UI changes
+
+When a prompt asks to change, fix, polish, restyle, or review the UI, follow `.cursor/skills/ui-change/SKILL.md`.
+
+When the user asks for an Unslop audit, `unslop this`, or a pre-ship craft review, follow `.cursor/skills/unslop-audit/SKILL.md`.
+
+- Current user requirements outrank generic style lists.
+- Reuse tokens in `frontend/src/index.css` and shared styles in `frontend/src/App.css`.
+- Read the live Unslop canon over MCP. Do not treat a local copy as the canon.
+- After a UI change, walk the changed screens at `http://localhost:5173`.
+- Backend-only work skips the UI skill.
+- React talks only to Spring Boot. Scoring and AI keys stay on the backend.

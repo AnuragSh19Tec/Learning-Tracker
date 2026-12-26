@@ -1,0 +1,9 @@
+spring.datasource.password=your-mysql-password
+app.jwt.secret=replace-with-a-secret-at-least-32-characters
+# Optional. Keep keys on the backend. Use local, gemini, groq, openai, or python.
+# app.ai.provider=gemini
+# app.ai.gemini.api-key=your-gemini-key
+# app.ai.gemini.model=gemini-3.6-flash
+# app.ai.groq.api-key=your-groq-key
+# app.ai.provider=python
+# app.ai.python.base-url=http://127.0.0.1:8090

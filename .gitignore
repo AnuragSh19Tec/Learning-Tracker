@@ -2,6 +2,8 @@
 node_modules/
 dist/
 .vite/
+frontend/node_modules/
+frontend/dist/
 
 # Backend
 target/
@@ -12,6 +14,11 @@ target/
 # Environment
 .env
 .env.local
+backend/src/main/resources/application-local.properties
+
+# Python
+__pycache__/
+*.pyc
 
 # OS
 Thumbs.db
