@@ -7,6 +7,8 @@ import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
@@ -35,8 +37,9 @@ public class DailyTask {
 	@Column(nullable = false)
 	private int minutes;
 
+	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 20)
-	private String status;
+	private TaskStatus status;
 
 	@Column(nullable = false)
 	private boolean repeatDay;
@@ -44,8 +47,9 @@ public class DailyTask {
 	@Column
 	private Integer elapsedSeconds;
 
+	@Enumerated(EnumType.STRING)
 	@Column(length = 20)
-	private String sessionStatus;
+	private SessionStatus sessionStatus;
 
 	@Column
 	private Instant sessionStartedAt;
@@ -72,10 +76,10 @@ public class DailyTask {
 		this.topicTitle = topicTitle;
 		this.taskText = taskText;
 		this.minutes = minutes;
-		this.status = "PENDING";
+		this.status = TaskStatus.PENDING;
 		this.repeatDay = repeatDay;
 		this.elapsedSeconds = 0;
-		this.sessionStatus = "IDLE";
+		this.sessionStatus = SessionStatus.IDLE;
 	}
 
 	public UUID getId() {
@@ -106,8 +110,12 @@ public class DailyTask {
 		return minutes;
 	}
 
-	public String getStatus() {
+	public TaskStatus getStatus() {
 		return status;
+	}
+
+	public boolean isPending() {
+		return status == TaskStatus.PENDING;
 	}
 
 	public boolean isRepeatDay() {
@@ -116,28 +124,25 @@ public class DailyTask {
 
 	public int currentElapsedSeconds() {
 		int stored = elapsedSeconds == null ? 0 : elapsedSeconds;
-		if ("RUNNING".equals(getSessionStatus()) && sessionStartedAt != null) {
+		if (getSessionStatus() == SessionStatus.RUNNING && sessionStartedAt != null) {
 			stored += (int) Math.max(0, Duration.between(sessionStartedAt, Instant.now()).getSeconds());
 		}
 		return stored;
 	}
 
-	public String getSessionStatus() {
-		return sessionStatus == null || sessionStatus.isBlank() ? "IDLE" : sessionStatus;
+	public SessionStatus getSessionStatus() {
+		return sessionStatus == null ? SessionStatus.IDLE : sessionStatus;
 	}
 
 	public boolean isSessionFinished() {
-		return "FINISHED".equals(getSessionStatus());
+		return getSessionStatus() == SessionStatus.FINISHED;
 	}
 
 	public void startSession() {
-		if (isSessionFinished()) {
+		if (isSessionFinished() || getSessionStatus() == SessionStatus.RUNNING) {
 			return;
 		}
-		if ("RUNNING".equals(getSessionStatus())) {
-			return;
-		}
-		sessionStatus = "RUNNING";
+		sessionStatus = SessionStatus.RUNNING;
 		sessionStartedAt = Instant.now();
 		if (elapsedSeconds == null) {
 			elapsedSeconds = 0;
@@ -147,17 +152,17 @@ public class DailyTask {
 	public void stopSession() {
 		captureElapsed();
 		if (!isSessionFinished()) {
-			sessionStatus = "PAUSED";
+			sessionStatus = SessionStatus.PAUSED;
 		}
 	}
 
 	public void finishSession() {
 		captureElapsed();
-		sessionStatus = "FINISHED";
+		sessionStatus = SessionStatus.FINISHED;
 	}
 
 	public void complete() {
-		this.status = "DONE";
+		this.status = TaskStatus.DONE;
 	}
 
 	public void moveTo(LocalDate taskDate) {

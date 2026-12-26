@@ -1,14 +1,14 @@
 package com.learningtracker.service;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.learningtracker.api.LoginRequest;
 import com.learningtracker.api.MeResponse;
 import com.learningtracker.api.RegisterRequest;
 import com.learningtracker.domain.User;
+import com.learningtracker.error.AppException;
+import com.learningtracker.error.ErrorKind;
 import com.learningtracker.repository.UserRepository;
 
 @Service
@@ -17,17 +17,23 @@ public class AuthService {
 	private final UserRepository userRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtService jwtService;
+	private final AimAccess aimAccess;
 
-	public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+	public AuthService(
+			UserRepository userRepository,
+			PasswordEncoder passwordEncoder,
+			JwtService jwtService,
+			AimAccess aimAccess) {
 		this.userRepository = userRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.jwtService = jwtService;
+		this.aimAccess = aimAccess;
 	}
 
 	public void register(RegisterRequest request) {
 		String email = request.email().trim().toLowerCase();
 		if (userRepository.existsByEmail(email)) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already registered");
+			throw new AppException(ErrorKind.CONFLICT, "Email is already registered");
 		}
 		User user = new User(
 				request.name().trim(),
@@ -39,16 +45,15 @@ public class AuthService {
 	public String login(LoginRequest request) {
 		String email = request.email().trim().toLowerCase();
 		User user = userRepository.findByEmail(email)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password"));
+				.orElseThrow(() -> new AppException(ErrorKind.UNAUTHORIZED, "Invalid email or password"));
 		if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
+			throw new AppException(ErrorKind.UNAUTHORIZED, "Invalid email or password");
 		}
 		return jwtService.createToken(user);
 	}
 
 	public MeResponse me(String email) {
-		User user = userRepository.findByEmail(email)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required"));
+		User user = aimAccess.requireUser(email);
 		return new MeResponse(user.getId(), user.getName(), user.getEmail());
 	}
 }

@@ -1,30 +1,9 @@
-import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { createAim, generatePlan } from '../api'
+import { Link } from 'react-router-dom'
 import { WaitPanel } from '../WaitPanel'
+import { useCreateGoal } from '../hooks/useCreateGoal'
 
 export function AimSetupPage() {
-  const navigate = useNavigate()
-  const [title, setTitle] = useState('')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const topic = title.trim()
-
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    try {
-      const created = await createAim(topic)
-      await generatePlan(created.aimId)
-      window.dispatchEvent(new Event('learning-tracker:refresh-nav'))
-      navigate(`/aims/${created.aimId}/plan`)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create the goal')
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { title, setTitle, error, busy, topic, onSubmit } = useCreateGoal()
 
   return (
     <main className="page">

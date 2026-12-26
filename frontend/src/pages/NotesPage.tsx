@@ -1,78 +1,24 @@
-import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { fetchProgressShare, fetchToday, submitNote, type NoteResult, type ProgressShare, type TodayStudy } from '../api'
+import { Link } from 'react-router-dom'
 import { copyText } from '../copyText'
 import { formatStatus } from '../format'
 import { WaitPanel } from '../WaitPanel'
+import { useNotes } from '../hooks/useNotes'
 
 export function NotesPage() {
-  const { aimId } = useParams()
-  const navigate = useNavigate()
-  const [today, setToday] = useState<TodayStudy | null>(null)
-  const [note, setNote] = useState('')
-  const [noteResult, setNoteResult] = useState<NoteResult | null>(null)
-  const [share, setShare] = useState<ProgressShare | null>(null)
-  const [copied, setCopied] = useState(false)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    if (!aimId) {
-      return
-    }
-    fetchToday(aimId)
-      .then((task) => {
-        if (task.status !== 'PENDING') {
-          navigate('/dashboard', { replace: true })
-          return
-        }
-        if (task.sessionStatus !== 'FINISHED') {
-          navigate(`/aims/${aimId}/today`, { replace: true })
-          return
-        }
-        if (!task.quizPassed) {
-          navigate(`/aims/${aimId}/quiz`, { replace: true })
-          return
-        }
-        setToday(task)
-      })
-      .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : 'Could not load notes')
-      })
-  }, [aimId, navigate])
-
-  async function onSubmitNote() {
-    if (!aimId) {
-      return
-    }
-    if (!note.trim()) {
-      setError('Notes are required for this topic.')
-      return
-    }
-    setBusy(true)
-    setError('')
-    try {
-      const saved = await submitNote(aimId, note)
-      setNoteResult(saved)
-      setShare(await fetchProgressShare(aimId))
-      window.dispatchEvent(new Event('learning-tracker:refresh-nav'))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save the notes')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  function goNext() {
-    if (!aimId) {
-      return
-    }
-    if (noteResult?.nextTask) {
-      navigate(`/aims/${aimId}/today`)
-      return
-    }
-    navigate('/dashboard')
-  }
+  const {
+    today,
+    note,
+    setNote,
+    noteResult,
+    share,
+    copied,
+    setCopied,
+    error,
+    setError,
+    busy,
+    onSubmitNote,
+    goNext,
+  } = useNotes()
 
   if (!today && !error) {
     return (
@@ -151,9 +97,6 @@ export function NotesPage() {
                 >
                   Copy the line
                 </button>
-                <a className="button-link" href={share.whatsappUrl} target="_blank" rel="noreferrer">
-                  Open WhatsApp
-                </a>
               </div>
               {copied && <p className="status ok">Copied.</p>}
             </div>

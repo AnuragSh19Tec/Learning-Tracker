@@ -3,108 +3,110 @@ package com.learningtracker.service;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.learningtracker.api.ActiveAimResponse;
 import com.learningtracker.api.CalendarResponse;
 import com.learningtracker.api.DashboardResponse;
-import com.learningtracker.api.PlanResponse;
-import com.learningtracker.api.RemainingPlanRequest;
-import com.learningtracker.api.SplitTopicRequest;
+import com.learningtracker.api.GoalOverviewResponse;
 import com.learningtracker.api.StudyDayResponse;
 import com.learningtracker.api.TodayTaskResponse;
-import com.learningtracker.api.TopicResponse;
 import com.learningtracker.domain.Aim;
 import com.learningtracker.domain.AimStatus;
 import com.learningtracker.domain.Attempt;
+import com.learningtracker.domain.CalendarOutcome;
 import com.learningtracker.domain.DailyTask;
 import com.learningtracker.domain.LearningNote;
-import com.learningtracker.domain.MissedQuestion;
-import com.learningtracker.domain.PlanStatus;
 import com.learningtracker.domain.ProgressDecision;
+import com.learningtracker.domain.ProgressDecisionType;
 import com.learningtracker.domain.ProgressReport;
-import com.learningtracker.domain.Question;
 import com.learningtracker.domain.StudyDay;
 import com.learningtracker.domain.StudyPlan;
+import com.learningtracker.domain.TaskStatus;
 import com.learningtracker.domain.Topic;
-import com.learningtracker.domain.TopicStatus;
 import com.learningtracker.domain.User;
 import com.learningtracker.repository.AimRepository;
 import com.learningtracker.repository.AttemptRepository;
 import com.learningtracker.repository.DailyTaskRepository;
 import com.learningtracker.repository.LearningNoteRepository;
-import com.learningtracker.repository.MissedQuestionRepository;
 import com.learningtracker.repository.ProgressDecisionRepository;
 import com.learningtracker.repository.ProgressReportRepository;
 import com.learningtracker.repository.StudyDayRepository;
 import com.learningtracker.repository.StudyPlanRepository;
 import com.learningtracker.repository.TopicRepository;
-import com.learningtracker.repository.UserRepository;
 
 @Service
 public class HistoryService {
 
-	private final UserRepository userRepository;
+	private final AimAccess aimAccess;
+	private final AimService aimService;
 	private final AimRepository aimRepository;
 	private final StudyPlanRepository studyPlanRepository;
 	private final TopicRepository topicRepository;
 	private final DailyTaskRepository dailyTaskRepository;
 	private final StudyDayRepository studyDayRepository;
-	private final MissedQuestionRepository missedQuestionRepository;
 	private final AttemptRepository attemptRepository;
 	private final LearningNoteRepository learningNoteRepository;
 	private final ProgressDecisionRepository progressDecisionRepository;
 	private final ProgressReportRepository progressReportRepository;
+	private final StudySupport studySupport;
 	private final StudyNotificationService studyNotificationService;
 
 	public HistoryService(
-			UserRepository userRepository,
+			AimAccess aimAccess,
+			AimService aimService,
 			AimRepository aimRepository,
 			StudyPlanRepository studyPlanRepository,
 			TopicRepository topicRepository,
 			DailyTaskRepository dailyTaskRepository,
 			StudyDayRepository studyDayRepository,
-			MissedQuestionRepository missedQuestionRepository,
 			AttemptRepository attemptRepository,
 			LearningNoteRepository learningNoteRepository,
 			ProgressDecisionRepository progressDecisionRepository,
 			ProgressReportRepository progressReportRepository,
+			StudySupport studySupport,
 			StudyNotificationService studyNotificationService) {
-		this.userRepository = userRepository;
+		this.aimAccess = aimAccess;
+		this.aimService = aimService;
 		this.aimRepository = aimRepository;
 		this.studyPlanRepository = studyPlanRepository;
 		this.topicRepository = topicRepository;
 		this.dailyTaskRepository = dailyTaskRepository;
 		this.studyDayRepository = studyDayRepository;
-		this.missedQuestionRepository = missedQuestionRepository;
 		this.attemptRepository = attemptRepository;
 		this.learningNoteRepository = learningNoteRepository;
 		this.progressDecisionRepository = progressDecisionRepository;
 		this.progressReportRepository = progressReportRepository;
+		this.studySupport = studySupport;
 		this.studyNotificationService = studyNotificationService;
 	}
 
 	@Transactional
+	public List<GoalOverviewResponse> overviews(String email) {
+		return aimService.list(email).stream()
+				.map(aim -> new GoalOverviewResponse(
+						aim,
+						"CONFIRMED".equals(aim.planStatus()) ? dashboard(email, aim.aimId()) : null))
+				.toList();
+	}
+
+	@Transactional
 	public DashboardResponse dashboard(String email, UUID aimId) {
-		Aim aim = requireReadableAim(email, aimId);
+		Aim aim = aimAccess.requireReadable(email, aimId);
 		if (aim.getStatus() == AimStatus.ACTIVE) {
 			catchUpMissedDays(aim);
 		}
 		List<StudyDayResponse> history = history(aim.getId());
-		DailyTask pending = pendingTask(aim.getId());
+		DailyTask pending = studySupport.pendingTask(aim.getId());
 		TodayTaskResponse today = pending == null
-				? dailyTaskRepository.findFirstByAimIdAndStatusOrderByTaskDateDesc(aim.getId(), "DONE")
-						.map(this::toTask)
+				? dailyTaskRepository.findFirstByAimIdAndStatusOrderByTaskDateDesc(aim.getId(), TaskStatus.DONE)
+						.map(studySupport::toTaskResponse)
 						.orElse(null)
-				: toTask(pending);
+				: studySupport.toTaskResponse(pending);
 		studyNotificationService.remind(email, aim, pending);
 		ProgressDecision latest = progressDecisionRepository.findFirstByAimIdOrderByCreatedAtDesc(aim.getId()).orElse(null);
 		Integer latestScore = null;
@@ -139,13 +141,12 @@ public class HistoryService {
 				latestScore,
 				noteResult,
 				streak(history),
-				progressLine,
-				progressLine == null ? null : studyNotificationService.whatsappUrl(progressLine));
+				progressLine);
 	}
 
 	@Transactional
 	public CalendarResponse calendar(String email, UUID aimId) {
-		Aim aim = requireReadableAim(email, aimId);
+		Aim aim = aimAccess.requireReadable(email, aimId);
 		if (aim.getStatus() == AimStatus.ACTIVE) {
 			catchUpMissedDays(aim);
 		}
@@ -153,73 +154,8 @@ public class HistoryService {
 	}
 
 	@Transactional
-	public PlanResponse remaining(String email, UUID aimId, RemainingPlanRequest request) {
-		Aim aim = requireStartedAim(email, aimId);
-		StudyPlan plan = confirmedPlan(aim.getId());
-		List<Topic> topics = topicRepository.findByPlanIdOrderBySortOrderAsc(plan.getId());
-		List<Topic> remaining = topics.stream().filter(topic -> topic.getStatus() == TopicStatus.REMAINING).toList();
-		Set<UUID> remainingIds = new HashSet<>();
-		remaining.forEach(topic -> remainingIds.add(topic.getId()));
-		DailyTask pending = pendingTask(aim.getId());
-		StudyRules.requireRemainingReorder(
-				remainingIds,
-				request.topicIds(),
-				pending == null ? null : pending.getTopicId());
-		int order = 1;
-		for (Topic topic : topics) {
-			if (topic.getStatus() == TopicStatus.ADVANCED) {
-				topic.replace(order++, topic.getTitle(), topic.getMinutes());
-			}
-		}
-		for (UUID topicId : request.topicIds()) {
-			Topic topic = remaining.stream().filter(item -> item.getId().equals(topicId)).findFirst().orElseThrow();
-			topic.replace(order++, topic.getTitle(), topic.getMinutes());
-		}
-		return toPlanResponse(plan);
-	}
-
-	@Transactional
-	public PlanResponse split(String email, UUID aimId, UUID topicId, SplitTopicRequest request) {
-		Aim aim = requireStartedAim(email, aimId);
-		StudyPlan plan = confirmedPlan(aim.getId());
-		Topic topic = topicRepository.findByIdAndPlanId(topicId, plan.getId())
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Topic not found"));
-		StudyRules.requireSplit(
-				topic.getStatus() == TopicStatus.REMAINING,
-				request.topics().size(),
-				request.topics().stream().map(SplitTopicRequest.SplitPartRequest::minutes).toList(),
-				aim.getDailyMinutes());
-		List<Topic> topics = topicRepository.findByPlanIdOrderBySortOrderAsc(plan.getId());
-		int insertAt = topic.getSortOrder();
-		int extra = request.topics().size() - 1;
-		for (int i = topics.size() - 1; i >= 0; i--) {
-			Topic current = topics.get(i);
-			if (current.getSortOrder() > insertAt) {
-				current.replace(current.getSortOrder() + extra, current.getTitle(), current.getMinutes());
-			}
-		}
-		SplitTopicRequest.SplitPartRequest first = request.topics().get(0);
-		topic.replace(insertAt, first.title().trim(), first.minutes());
-		for (int i = 1; i < request.topics().size(); i++) {
-			SplitTopicRequest.SplitPartRequest part = request.topics().get(i);
-			topicRepository.save(new Topic(plan.getId(), insertAt + i, part.title().trim(), part.minutes()));
-		}
-		DailyTask pending = pendingTask(aim.getId());
-		if (pending != null && pending.getTopicId().equals(topic.getId())) {
-			pending.replaceTopic(
-					topic.getId(),
-					topic.getTitle(),
-					pending.isRepeatDay()
-							? "Review " + topic.getTitle() + " for " + pending.getMinutes() + " minutes"
-							: "Study " + topic.getTitle() + " for " + topic.getMinutes() + " minutes",
-					pending.isRepeatDay() ? pending.getMinutes() : topic.getMinutes());
-		}
-		return toPlanResponse(plan);
-	}
-
-	@Transactional
 	public ActiveAimResponse seedWorkedWeek(String email) {
-		User user = requireUser(email);
+		User user = aimAccess.requireUser(email);
 		for (Aim existing : aimRepository.findByUserIdAndStatusOrderByCreatedAtAsc(user.getId(), AimStatus.ACTIVE)) {
 			if ("Learn SQL joins".equalsIgnoreCase(existing.getTitle())) {
 				existing.archive();
@@ -246,13 +182,13 @@ public class HistoryService {
 		}
 		plan.confirm();
 		LocalDate today = LocalDate.now();
-		studyDayRepository.save(new StudyDay(aim.getId(), today.minusDays(7), "Inner join", "ADVANCED"));
-		studyDayRepository.save(new StudyDay(aim.getId(), today.minusDays(6), "Left join", "ADVANCED"));
-		studyDayRepository.save(new StudyDay(aim.getId(), today.minusDays(5), "Right join", "REPEATED"));
-		studyDayRepository.save(new StudyDay(aim.getId(), today.minusDays(4), "Right join", "MISSED"));
-		studyDayRepository.save(new StudyDay(aim.getId(), today.minusDays(3), "Right join", "ADVANCED"));
-		studyDayRepository.save(new StudyDay(aim.getId(), today.minusDays(2), "Full join", "ADVANCED"));
-		studyDayRepository.save(new StudyDay(aim.getId(), today.minusDays(1), "Join with filters", "ADVANCED"));
+		studyDayRepository.save(new StudyDay(aim.getId(), today.minusDays(7), "Inner join", CalendarOutcome.ADVANCED));
+		studyDayRepository.save(new StudyDay(aim.getId(), today.minusDays(6), "Left join", CalendarOutcome.ADVANCED));
+		studyDayRepository.save(new StudyDay(aim.getId(), today.minusDays(5), "Right join", CalendarOutcome.REPEATED));
+		studyDayRepository.save(new StudyDay(aim.getId(), today.minusDays(4), "Right join", CalendarOutcome.MISSED));
+		studyDayRepository.save(new StudyDay(aim.getId(), today.minusDays(3), "Right join", CalendarOutcome.ADVANCED));
+		studyDayRepository.save(new StudyDay(aim.getId(), today.minusDays(2), "Full join", CalendarOutcome.ADVANCED));
+		studyDayRepository.save(new StudyDay(aim.getId(), today.minusDays(1), "Join with filters", CalendarOutcome.ADVANCED));
 		Topic practice = topics.get(5);
 		dailyTaskRepository.save(new DailyTask(
 				aim.getId(),
@@ -272,26 +208,22 @@ public class HistoryService {
 	}
 
 	@Transactional
-	public void recordCompletedDay(Aim aim, DailyTask task, String decision, List<Question> missed) {
-		String outcome = StudyRules.calendarOutcome(decision);
-		studyDayRepository.save(new StudyDay(aim.getId(), LocalDate.now(), task.getTopicTitle(), outcome));
-		StudyPlan plan = confirmedPlan(aim.getId());
+	public void recordCompletedDay(Aim aim, DailyTask task, ProgressDecisionType decision) {
+		studyDayRepository.save(new StudyDay(
+				aim.getId(),
+				LocalDate.now(),
+				task.getTopicTitle(),
+				StudyRules.calendarOutcome(decision)));
+		StudyPlan plan = aimAccess.requireConfirmedPlan(aim.getId());
 		Topic topic = topicRepository.findByIdAndPlanId(task.getTopicId(), plan.getId()).orElse(null);
-		missedQuestionRepository.deleteByAimIdAndTopicId(aim.getId(), task.getTopicId());
-		if ("ADVANCE".equals(decision)) {
-			if (topic != null) {
-				topic.advance();
-			}
-			return;
-		}
-		for (Question question : missed) {
-			missedQuestionRepository.save(new MissedQuestion(aim.getId(), task.getTopicId(), question));
+		if (topic != null) {
+			topic.advance();
 		}
 	}
 
 	@Transactional
 	public void catchUpMissedDays(Aim aim) {
-		DailyTask pending = pendingTask(aim.getId());
+		DailyTask pending = studySupport.pendingTask(aim.getId());
 		if (pending == null) {
 			return;
 		}
@@ -301,7 +233,7 @@ public class HistoryService {
 				.orElse(pending.getTaskDate());
 		for (LocalDate date : StudyRules.missedDates(from, today)) {
 			if (!studyDayRepository.existsByAimIdAndStudyDate(aim.getId(), date)) {
-				studyDayRepository.save(new StudyDay(aim.getId(), date, pending.getTopicTitle(), "MISSED"));
+				studyDayRepository.save(new StudyDay(aim.getId(), date, pending.getTopicTitle(), CalendarOutcome.MISSED));
 			}
 		}
 		if (pending.getTaskDate().isBefore(today)) {
@@ -309,13 +241,9 @@ public class HistoryService {
 		}
 	}
 
-	List<MissedQuestion> missedFor(UUID aimId, UUID topicId) {
-		return missedQuestionRepository.findByAimIdAndTopicId(aimId, topicId);
-	}
-
 	private List<StudyDayResponse> history(UUID aimId) {
 		return studyDayRepository.findByAimIdOrderByStudyDateAsc(aimId).stream()
-				.map(day -> new StudyDayResponse(day.getStudyDate(), day.getTopicTitle(), day.getOutcome()))
+				.map(day -> new StudyDayResponse(day.getStudyDate(), day.getTopicTitle(), day.getOutcome().name()))
 				.toList();
 	}
 
@@ -324,7 +252,7 @@ public class HistoryService {
 		LocalDate expected = null;
 		for (int i = history.size() - 1; i >= 0; i--) {
 			StudyDayResponse day = history.get(i);
-			if ("MISSED".equals(day.outcome())) {
+			if (CalendarOutcome.MISSED.name().equals(day.outcome())) {
 				break;
 			}
 			if (expected != null && !day.date().equals(expected)) {
@@ -334,55 +262,5 @@ public class HistoryService {
 			expected = day.date().minusDays(1);
 		}
 		return streak;
-	}
-
-	private PlanResponse toPlanResponse(StudyPlan plan) {
-		List<TopicResponse> topics = topicRepository.findByPlanIdOrderBySortOrderAsc(plan.getId()).stream()
-				.map(topic -> new TopicResponse(
-						topic.getId(),
-						topic.getSortOrder(),
-						topic.getTitle(),
-						topic.getMinutes(),
-						topic.getStatus().name()))
-				.toList();
-		return new PlanResponse(plan.getStatus().name(), topics, List.of());
-	}
-
-	private TodayTaskResponse toTask(DailyTask task) {
-		return new TodayTaskResponse(task.getTopicTitle(), task.getTaskText(), task.getMinutes(), task.getStatus());
-	}
-
-	private DailyTask pendingTask(UUID aimId) {
-		return dailyTaskRepository.findByAimIdAndStatus(aimId, "PENDING").orElse(null);
-	}
-
-	private StudyPlan confirmedPlan(UUID aimId) {
-		StudyPlan plan = studyPlanRepository.findByAimId(aimId)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Confirm the plan before studying"));
-		if (plan.getStatus() != PlanStatus.CONFIRMED) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "Confirm the plan before studying");
-		}
-		return plan;
-	}
-
-	private Aim requireStartedAim(String email, UUID aimId) {
-		Aim aim = requireReadableAim(email, aimId);
-		if (aim.getStatus() != AimStatus.ACTIVE) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "Aim is archived");
-		}
-		return aim;
-	}
-
-	private Aim requireReadableAim(String email, UUID aimId) {
-		User user = requireUser(email);
-		Aim aim = aimRepository.findByIdAndUserId(aimId, user.getId())
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Aim not found"));
-		confirmedPlan(aim.getId());
-		return aim;
-	}
-
-	private User requireUser(String email) {
-		return userRepository.findByEmail(email)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required"));
 	}
 }

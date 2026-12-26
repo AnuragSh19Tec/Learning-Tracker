@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.learningtracker.domain.DailyTask;
+import com.learningtracker.domain.TaskStatus;
 
 import jakarta.persistence.LockModeType;
 
@@ -17,13 +18,13 @@ public interface DailyTaskRepository extends JpaRepository<DailyTask, UUID> {
 
 	Optional<DailyTask> findFirstByAimIdOrderByTaskDateAsc(UUID aimId);
 
-	Optional<DailyTask> findByAimIdAndStatus(UUID aimId, String status);
+	Optional<DailyTask> findByAimIdAndStatus(UUID aimId, TaskStatus status);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select task from DailyTask task where task.aimId = :aimId and task.status = :status")
-	Optional<DailyTask> findByAimIdAndStatusForUpdate(@Param("aimId") UUID aimId, @Param("status") String status);
+	Optional<DailyTask> findByAimIdAndStatusForUpdate(@Param("aimId") UUID aimId, @Param("status") TaskStatus status);
 
-	Optional<DailyTask> findFirstByAimIdAndStatusOrderByTaskDateDesc(UUID aimId, String status);
+	Optional<DailyTask> findFirstByAimIdAndStatusOrderByTaskDateDesc(UUID aimId, TaskStatus status);
 
 	List<DailyTask> findByAimIdOrderByTaskDateAsc(UUID aimId);
 }

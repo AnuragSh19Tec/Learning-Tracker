@@ -117,7 +117,7 @@ The first topic becomes the first study session. You can keep more than one goal
 - **Plan**: view the topic list. After start, the confirmed plan is read-only.
 - **Topics still left**: drag remaining topics, or focus a drag handle and use the arrow keys. The unfinished topic stays first. You can split a remaining topic.
 - **Calendar**: past days show advanced, repeated, or missed.
-- **Notes history**: copy the progress line or open the WhatsApp share link.
+- **Notes history**: copy the progress line.
 - **Archive**: moves a goal to Past goals. A past goal stays readable. Study and plan edits stay closed.
 
 ## 6. Stop the app

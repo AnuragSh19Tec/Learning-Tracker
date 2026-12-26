@@ -96,7 +96,7 @@ Important backend files:
 | `/aims/:aimId/notes` | Required notes, then next topic |
 | `/aims/:aimId/remaining` | Reorder or split remaining topics |
 | `/aims/:aimId/calendar` | Past day outcomes |
-| `/aims/:aimId/share` | Progress line and WhatsApp link |
+| `/aims/:aimId/share` | Progress line |
 
 ## Study rules
 

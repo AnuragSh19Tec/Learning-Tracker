@@ -33,7 +33,7 @@ The frontend is built in the same checkpoints as the backend. Each stop adds the
 | 3 | Aim setup, plan review, and confirm | Done |
 | 4 | Today’s task, quiz, result, and learning note | Done |
 | 5 | Dashboard history, outcome calendar, repeat-day missed questions, and topics still left | Done |
-| 6 | Progress line with copy and WhatsApp share | Done |
+| 6 | Progress line with copy | Done |
 | 7 | Same screens, now backed by AI on the server | Done |
 | 8 | No new screens. React still calls only Spring Boot | Done |
 | 9 | Check every screen against the worked week | Done |
@@ -278,9 +278,8 @@ Remind the learner and produce one shareable progress line.
 ### In scope
 
 - Notification types: daily study reminder, repeat-topic alert, aim ending within 3 days, daily progress line ready.
-- `INotificationService` with console, email, and WhatsApp implementations.
+- `INotificationService` with console and email implementations.
 - Console notifications work without an email account.
-- WhatsApp share link: `https://wa.me/?text=<encoded_progress_line>`.
 - The progress line contains the topic, the quiz score, and one sentence from the note.
 - The score comes from the quiz engine.
 
@@ -288,11 +287,10 @@ Remind the learner and produce one shareable progress line.
 
 - Show the daily progress line.
 - Copy the line.
-- Open the WhatsApp share link.
 
 ### Done when
 
-- After a completed day, the learner can copy the line or open the WhatsApp link.
+- After a completed day, the learner can copy the line.
 - A console reminder can be produced for the daily study reminder.
 
 ---

@@ -1,11 +1,11 @@
 package com.learningtracker.service;
 
 import org.springframework.context.annotation.Primary;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.learningtracker.ai.IAIService;
+import com.learningtracker.error.AppException;
+import com.learningtracker.error.ErrorKind;
 
 @Service
 @Primary
@@ -22,7 +22,7 @@ public class AiNoteReviewer implements INoteReviewer {
 	@Override
 	public NoteReview review(String text) {
 		if (text == null || text.trim().isEmpty()) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The learning note cannot be empty");
+			throw new AppException(ErrorKind.BAD_REQUEST, "The learning note cannot be empty");
 		}
 		NoteReview local = localNoteReviewer.review(text);
 		if ("VAGUE".equals(local.result()) || "local".equals(aiService.provider())) {

@@ -1,41 +1,8 @@
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { fetchProgressShare, type ProgressShare } from '../api'
-import { copyText } from '../copyText'
+import { Link } from 'react-router-dom'
+import { useProgressShare } from '../hooks/useProgressShare'
 
 export function ProgressSharePage() {
-  const { aimId } = useParams()
-  const [share, setShare] = useState<ProgressShare | null>(null)
-  const [copied, setCopied] = useState(false)
-  const [error, setError] = useState('')
-  const [copyError, setCopyError] = useState('')
-
-  useEffect(() => {
-    if (!aimId) {
-      return
-    }
-    fetchProgressShare(aimId)
-      .then(setShare)
-      .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : 'Could not load the progress line')
-      })
-  }, [aimId])
-
-  async function copyLine() {
-    if (!share) {
-      return
-    }
-    setCopyError('')
-    const ok = await copyText(share.progressLine)
-    if (ok) {
-      setCopied(true)
-      return
-    }
-    setCopyError('Select the line and copy it.')
-    const input = document.querySelector<HTMLInputElement>('.progress-line-input')
-    input?.focus()
-    input?.select()
-  }
+  const { share, copied, error, copyError, copyLine } = useProgressShare()
 
   return (
     <main className="page">
@@ -61,9 +28,6 @@ export function ProgressSharePage() {
             </dl>
             <div className="actions">
               <button type="button" onClick={copyLine}>Copy the line</button>
-              <a className="button-link" href={share.whatsappUrl} target="_blank" rel="noreferrer">
-                Open WhatsApp
-              </a>
             </div>
             {copied && <p className="status ok">Copied.</p>}
             {copyError && <p className="status error">{copyError}</p>}

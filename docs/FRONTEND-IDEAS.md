@@ -34,7 +34,7 @@ Use these as references for layout and flow. Keep the Learning Tracker rules fro
 - Quiz: four options, one answer, then the correct option and a one-line reason.
 - Repeat day: the missed questions from last time, above or beside the shorter task.
 - Plan edits: a simple ordered list of topics still left, with reorder and split.
-- Share: one progress line, a copy button, and a WhatsApp link.
+- Share: one progress line and a copy button.
 
 ## Screens to sketch before coding
 
@@ -46,4 +46,4 @@ Use these as references for layout and flow. Keep the Learning Tracker rules fro
 6. Learning note and CLEAR or VAGUE result.
 7. Outcome calendar.
 8. Topics still left.
-9. Progress line with copy and WhatsApp.
+9. Progress line with copy.

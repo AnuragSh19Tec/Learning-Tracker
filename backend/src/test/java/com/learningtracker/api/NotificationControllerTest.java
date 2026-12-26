@@ -85,7 +85,7 @@ class NotificationControllerTest {
 				.andExpect(jsonPath("$.scorePercent").value(100))
 				.andExpect(jsonPath("$.noteSentence").isNotEmpty())
 				.andExpect(jsonPath("$.progressLine", containsString("Inner join, 100%,")))
-				.andExpect(jsonPath("$.whatsappUrl", containsString("https://wa.me/?text=")));
+				.andExpect(jsonPath("$.whatsappUrl").doesNotExist());
 
 		mockMvc.perform(get("/api/aims/" + aimId + "/notifications").header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk())

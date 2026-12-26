@@ -5,6 +5,8 @@ import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
@@ -24,13 +26,14 @@ public class StudyDay {
 	@Column(nullable = false, length = 180)
 	private String topicTitle;
 
+	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 20)
-	private String outcome;
+	private CalendarOutcome outcome;
 
 	protected StudyDay() {
 	}
 
-	public StudyDay(UUID aimId, LocalDate studyDate, String topicTitle, String outcome) {
+	public StudyDay(UUID aimId, LocalDate studyDate, String topicTitle, CalendarOutcome outcome) {
 		this.id = UUID.randomUUID();
 		this.aimId = aimId;
 		this.studyDate = studyDate;
@@ -50,7 +53,7 @@ public class StudyDay {
 		return topicTitle;
 	}
 
-	public String getOutcome() {
+	public CalendarOutcome getOutcome() {
 		return outcome;
 	}
 }

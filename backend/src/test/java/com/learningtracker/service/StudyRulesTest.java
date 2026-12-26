@@ -11,8 +11,11 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+
+import com.learningtracker.domain.CalendarOutcome;
+import com.learningtracker.domain.ProgressDecisionType;
+import com.learningtracker.error.AppException;
+import com.learningtracker.error.ErrorKind;
 
 class StudyRulesTest {
 
@@ -21,25 +24,25 @@ class StudyRulesTest {
 		LocalDate today = LocalDate.of(2026, 12, 21);
 		StudyRules.validateAim(today.plusDays(1), 20, today);
 
-		ResponseStatusException past = assertThrows(
-				ResponseStatusException.class,
+		AppException past = assertThrows(
+				AppException.class,
 				() -> StudyRules.validateAim(today, 20, today));
-		assertEquals(HttpStatus.BAD_REQUEST, past.getStatusCode());
+		assertEquals(ErrorKind.BAD_REQUEST, past.kind());
 
-		ResponseStatusException shortDay = assertThrows(
-				ResponseStatusException.class,
+		AppException shortDay = assertThrows(
+				AppException.class,
 				() -> StudyRules.validateAim(today.plusDays(7), 5, today));
-		assertEquals("Daily minutes must be between 10 and 120", shortDay.getReason());
+		assertEquals("Daily minutes must be between 10 and 120", shortDay.getMessage());
 
-		assertThrows(ResponseStatusException.class, () -> StudyRules.validatePlanTopics(0, List.of(), 20));
-		assertThrows(ResponseStatusException.class, () -> StudyRules.validatePlanTopics(1, List.of(30), 20));
+		assertThrows(AppException.class, () -> StudyRules.validatePlanTopics(0, List.of(), 20));
+		assertThrows(AppException.class, () -> StudyRules.validatePlanTopics(1, List.of(30), 20));
 		assertEquals(15, StudyRules.studyDays(today, today.plusDays(14)));
 	}
 
 	@Test
 	void quizScoreIgnoresFlaggedQuestionsAndNeedsThreeValidAnswers() {
 		StudyRules.requireValidQuestionCount(3);
-		assertThrows(ResponseStatusException.class, () -> StudyRules.requireValidQuestionCount(2));
+		assertThrows(AppException.class, () -> StudyRules.requireValidQuestionCount(2));
 
 		assertEquals(100, StudyRules.scorePercent(4, 4));
 		assertEquals(50, StudyRules.scorePercent(2, 4));
@@ -49,18 +52,16 @@ class StudyRulesTest {
 	}
 
 	@Test
-	void passAdvancesEvenWhenTheNoteIsVague() {
-		assertEquals("ADVANCE", StudyRules.progressDecision(true, "CLEAR"));
-		assertEquals("REPEAT", StudyRules.progressDecision(false, "CLEAR"));
-		assertEquals("ADVANCE", StudyRules.progressDecision(true, "VAGUE"));
-		assertEquals(10, StudyRules.shorterMinutes(20));
-		assertEquals(10, StudyRules.shorterMinutes(10));
+	void passAdvancesAndAFailedScoreCannotDecideProgress() {
+		assertEquals(ProgressDecisionType.ADVANCE, StudyRules.progressDecision(true));
+		AppException failed = assertThrows(AppException.class, () -> StudyRules.progressDecision(false));
+		assertEquals(ErrorKind.CONFLICT, failed.kind());
 	}
 
 	@Test
-	void calendarMapsAdvanceAndRepeatAndMissedDaysFillTheGap() {
-		assertEquals("ADVANCED", StudyRules.calendarOutcome("ADVANCE"));
-		assertEquals("REPEATED", StudyRules.calendarOutcome("REPEAT"));
+	void calendarMapsAdvanceAndMissedDaysFillTheGap() {
+		assertEquals(CalendarOutcome.ADVANCED, StudyRules.calendarOutcome(ProgressDecisionType.ADVANCE));
+		assertEquals(CalendarOutcome.REPEATED, StudyRules.calendarOutcome(ProgressDecisionType.REPEAT));
 		assertEquals(
 				List.of(LocalDate.of(2026, 12, 18), LocalDate.of(2026, 12, 19), LocalDate.of(2026, 12, 20)),
 				StudyRules.missedDates(LocalDate.of(2026, 12, 18), LocalDate.of(2026, 12, 21)));
@@ -77,15 +78,15 @@ class StudyRulesTest {
 		StudyRules.requireRemainingReorder(remaining, List.of(practice, left), practice);
 
 		assertThrows(
-				ResponseStatusException.class,
+				AppException.class,
 				() -> StudyRules.requireRemainingReorder(remaining, List.of(practice, left, inner), practice));
 		assertThrows(
-				ResponseStatusException.class,
+				AppException.class,
 				() -> StudyRules.requireRemainingReorder(remaining, List.of(left, practice), practice));
 
 		StudyRules.requireSplit(true, 2, List.of(10, 10), 20);
-		assertThrows(ResponseStatusException.class, () -> StudyRules.requireSplit(false, 2, List.of(10, 10), 20));
-		assertThrows(ResponseStatusException.class, () -> StudyRules.requireSplit(true, 1, List.of(20), 20));
-		assertThrows(ResponseStatusException.class, () -> StudyRules.requireSplit(true, 2, List.of(10, 30), 20));
+		assertThrows(AppException.class, () -> StudyRules.requireSplit(false, 2, List.of(10, 10), 20));
+		assertThrows(AppException.class, () -> StudyRules.requireSplit(true, 1, List.of(20), 20));
+		assertThrows(AppException.class, () -> StudyRules.requireSplit(true, 2, List.of(10, 30), 20));
 	}
 }

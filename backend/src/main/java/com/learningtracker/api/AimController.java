@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.learningtracker.service.AimService;
 import com.learningtracker.service.HistoryService;
+import com.learningtracker.service.PlanService;
 
 import jakarta.validation.Valid;
 
@@ -24,10 +25,12 @@ public class AimController {
 
 	private final AimService aimService;
 	private final HistoryService historyService;
+	private final PlanService planService;
 
-	public AimController(AimService aimService, HistoryService historyService) {
+	public AimController(AimService aimService, HistoryService historyService, PlanService planService) {
 		this.aimService = aimService;
 		this.historyService = historyService;
+		this.planService = planService;
 	}
 
 	@PostMapping("/worked-week")
@@ -96,7 +99,7 @@ public class AimController {
 			Authentication authentication,
 			@PathVariable UUID aimId,
 			@Valid @RequestBody RemainingPlanRequest request) {
-		return historyService.remaining(authentication.getName(), aimId, request);
+		return planService.remaining(authentication.getName(), aimId, request);
 	}
 
 	@PostMapping("/{aimId}/plan/topics/{topicId}/split")
@@ -105,6 +108,6 @@ public class AimController {
 			@PathVariable UUID aimId,
 			@PathVariable UUID topicId,
 			@Valid @RequestBody SplitTopicRequest request) {
-		return historyService.split(authentication.getName(), aimId, topicId, request);
+		return planService.split(authentication.getName(), aimId, topicId, request);
 	}
 }

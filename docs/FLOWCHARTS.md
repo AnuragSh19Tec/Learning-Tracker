@@ -10,7 +10,7 @@ flowchart LR
   React -->|JWT and REST| Api[Spring Boot]
   Api --> Rules[Study rules and scoring]
   Api --> Db[(MySQL)]
-  Api --> Notify[Console email WhatsApp link]
+  Api --> Notify[Console and email]
   Api --> Ai[AI interface]
   Ai --> Local[Local adapter]
   Ai --> Gemini[Gemini or Groq]
@@ -159,9 +159,7 @@ flowchart TD
 flowchart TD
   Saved[Notes saved] --> Build[Backend builds one progress line]
   Build --> Parts[Topic quiz score and one note sentence]
-  Parts --> Choice{Copy or share?}
-  Choice -->|Copy| Copy[Copy the line]
-  Choice -->|WhatsApp| Link[Open wa.me with the encoded line]
+  Parts --> Copy[Copy the line]
 ```
 
 ## 12. Missed day

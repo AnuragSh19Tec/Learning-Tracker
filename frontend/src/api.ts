@@ -199,7 +199,6 @@ export type Dashboard = {
   noteResult: string | null
   streak: number
   progressLine: string | null
-  whatsappUrl: string | null
 }
 
 export type ProgressShare = {
@@ -207,7 +206,6 @@ export type ProgressShare = {
   scorePercent: number
   noteSentence: string
   progressLine: string
-  whatsappUrl: string
 }
 
 export type QuizQuestion = {
@@ -303,6 +301,15 @@ export async function submitNote(aimId: string, text: string) {
 
 export async function fetchProgress(aimId: string) {
   return (await authorized(`/api/aims/${aimId}/today/progress`)) as ProgressResult
+}
+
+export type GoalOverview = {
+  aim: ActiveAim
+  dashboard: Dashboard | null
+}
+
+export async function fetchDashboardOverview() {
+  return (await authorized('/api/dashboard')) as GoalOverview[]
 }
 
 export async function fetchDashboard(aimId: string) {

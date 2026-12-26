@@ -17,7 +17,7 @@ Build a personal Learning Tracker with a React frontend and a Spring Boot backen
 - Below 60%, requiz with a new question set until the score is at least 60%.
 - After a pass, write notes for that subtopic. Notes are required. Saving notes moves to the next topic.
 - Open a calendar of advanced, repeated, and missed days.
-- Copy or share the daily progress line.
+- Copy the daily progress line.
 - After the goal starts, reorder or split only the topics still left. The unfinished topic stays first.
 - Open a past goal as read-only: plan, calendar, and notes history stay visible. Study and plan edits stay closed.
 
@@ -83,7 +83,7 @@ AI may draft the plan, write the day’s questions, review the note, and write t
 7. Notes for the current subtopic. Save, then the next topic or the dashboard.
 8. Topics still left: drag to reorder, keyboard move, and split.
 9. Outcome calendar, separate from the study session.
-10. Progress share: copy the line or open the WhatsApp link.
+10. Progress share: copy the line.
 
 ## First APIs
 
@@ -140,7 +140,7 @@ Today’s session stays separate, for example Practice set, 20 minutes, pending.
 5. Aim and plan: create, confirm, first daily task.
 6. Daily loop: task, quiz, score, note, advance or repeat.
 7. Dashboard history, outcome calendar, missed questions, and edits to topics still left. Seed the worked week.
-8. Notifications: console, email, WhatsApp share link.
+8. Notifications: console and email.
 9. AI adapters behind the backend interface.
 10. Python service, after the Spring Boot and React flow is stable. Spring Boot keeps scoring and the progress decision.
 11. Tests, API documentation, and small commits.

@@ -8,8 +8,10 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import com.learningtracker.domain.CalendarOutcome;
+import com.learningtracker.domain.ProgressDecisionType;
+import com.learningtracker.error.AppException;
+import com.learningtracker.error.ErrorKind;
 
 public final class StudyRules {
 
@@ -18,10 +20,10 @@ public final class StudyRules {
 
 	public static void validateAim(LocalDate endDate, int dailyMinutes, LocalDate today) {
 		if (endDate == null || !endDate.isAfter(today)) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "End date must be after today");
+			throw new AppException(ErrorKind.BAD_REQUEST, "End date must be after today");
 		}
 		if (dailyMinutes < 10 || dailyMinutes > 120) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Daily minutes must be between 10 and 120");
+			throw new AppException(ErrorKind.BAD_REQUEST, "Daily minutes must be between 10 and 120");
 		}
 	}
 
@@ -34,18 +36,18 @@ public final class StudyRules {
 
 	public static void validatePlanTopics(int topicCount, List<Integer> minutes, int dailyMinutes) {
 		if (topicCount < 1) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The plan must contain at least one topic");
+			throw new AppException(ErrorKind.BAD_REQUEST, "The plan must contain at least one topic");
 		}
 		for (Integer topicMinutes : minutes) {
 			if (topicMinutes != null && topicMinutes > dailyMinutes) {
-				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Each topic must fit the daily minutes");
+				throw new AppException(ErrorKind.BAD_REQUEST, "Each topic must fit the daily minutes");
 			}
 		}
 	}
 
 	public static void requireValidQuestionCount(int valid) {
 		if (valid < 3) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An attempt needs at least 3 valid questions");
+			throw new AppException(ErrorKind.BAD_REQUEST, "An attempt needs at least 3 valid questions");
 		}
 	}
 
@@ -57,16 +59,15 @@ public final class StudyRules {
 		return scorePercent >= 60;
 	}
 
-	public static String progressDecision(boolean passed, String noteResult) {
-		return passed ? "ADVANCE" : "REPEAT";
+	public static ProgressDecisionType progressDecision(boolean passed) {
+		if (!passed) {
+			throw new AppException(ErrorKind.CONFLICT, "Pass the quiz before the note");
+		}
+		return ProgressDecisionType.ADVANCE;
 	}
 
-	public static int shorterMinutes(int minutes) {
-		return Math.max(10, minutes / 2);
-	}
-
-	public static String calendarOutcome(String decision) {
-		return "ADVANCE".equals(decision) ? "ADVANCED" : "REPEATED";
+	public static CalendarOutcome calendarOutcome(ProgressDecisionType decision) {
+		return decision == ProgressDecisionType.ADVANCE ? CalendarOutcome.ADVANCED : CalendarOutcome.REPEATED;
 	}
 
 	public static List<LocalDate> missedDates(LocalDate fromInclusive, LocalDate today) {
@@ -82,26 +83,26 @@ public final class StudyRules {
 
 	public static void requireRemainingReorder(Set<UUID> remainingIds, List<UUID> requestedIds, UUID pendingTopicId) {
 		if (requestedIds == null || requestedIds.size() != remainingIds.size()) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Reorder only the topics still left");
+			throw new AppException(ErrorKind.BAD_REQUEST, "Reorder only the topics still left");
 		}
 		if (!remainingIds.equals(new HashSet<>(requestedIds))) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Advanced topics cannot be reordered or removed");
+			throw new AppException(ErrorKind.BAD_REQUEST, "Advanced topics cannot be reordered or removed");
 		}
 		if (pendingTopicId != null && !requestedIds.get(0).equals(pendingTopicId)) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "The unfinished topic stays next");
+			throw new AppException(ErrorKind.CONFLICT, "The unfinished topic stays next");
 		}
 	}
 
 	public static void requireSplit(boolean remaining, int partCount, List<Integer> minutes, int dailyMinutes) {
 		if (!remaining) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "Advanced topics cannot be split");
+			throw new AppException(ErrorKind.CONFLICT, "Advanced topics cannot be split");
 		}
 		if (partCount < 2) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A split needs two or more topics");
+			throw new AppException(ErrorKind.BAD_REQUEST, "A split needs two or more topics");
 		}
 		for (Integer partMinutes : minutes) {
 			if (partMinutes != null && partMinutes > dailyMinutes) {
-				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Each topic must fit the daily minutes");
+				throw new AppException(ErrorKind.BAD_REQUEST, "Each topic must fit the daily minutes");
 			}
 		}
 	}

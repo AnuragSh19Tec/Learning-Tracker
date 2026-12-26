@@ -4,6 +4,5 @@ public record ProgressShareResponse(
 		String topic,
 		int scorePercent,
 		String noteSentence,
-		String progressLine,
-		String whatsappUrl) {
+		String progressLine) {
 }

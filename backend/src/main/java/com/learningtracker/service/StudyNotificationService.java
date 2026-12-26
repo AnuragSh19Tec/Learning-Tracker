@@ -15,23 +15,19 @@ import com.learningtracker.notification.INotificationService;
 import com.learningtracker.notification.NotificationLog;
 import com.learningtracker.notification.NotificationMessage;
 import com.learningtracker.notification.NotificationType;
-import com.learningtracker.notification.WhatsAppNotificationService;
 
 @Service
 public class StudyNotificationService {
 
 	private final List<INotificationService> channels;
 	private final NotificationLog notificationLog;
-	private final WhatsAppNotificationService whatsAppNotificationService;
 	private final Set<String> sentToday = ConcurrentHashMap.newKeySet();
 
 	public StudyNotificationService(
 			List<INotificationService> channels,
-			NotificationLog notificationLog,
-			WhatsAppNotificationService whatsAppNotificationService) {
+			NotificationLog notificationLog) {
 		this.channels = channels;
 		this.notificationLog = notificationLog;
-		this.whatsAppNotificationService = whatsAppNotificationService;
 	}
 
 	public void remind(String email, Aim aim, DailyTask pending) {
@@ -60,10 +56,6 @@ public class StudyNotificationService {
 		for (INotificationService channel : channels) {
 			channel.send(message);
 		}
-	}
-
-	public String whatsappUrl(String progressLine) {
-		return whatsAppNotificationService.shareUrl(progressLine);
 	}
 
 	public List<NotificationLog.LoggedNotification> recent(UUID aimId) {

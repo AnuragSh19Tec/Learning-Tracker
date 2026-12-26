@@ -4,11 +4,10 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.learningtracker.api.ActiveAimResponse;
 import com.learningtracker.api.AimCreatedResponse;
@@ -24,18 +23,20 @@ import com.learningtracker.domain.AimStatus;
 import com.learningtracker.domain.DailyTask;
 import com.learningtracker.domain.PlanStatus;
 import com.learningtracker.domain.StudyPlan;
+import com.learningtracker.domain.TaskStatus;
 import com.learningtracker.domain.Topic;
 import com.learningtracker.domain.User;
+import com.learningtracker.error.AppException;
+import com.learningtracker.error.ErrorKind;
 import com.learningtracker.repository.AimRepository;
 import com.learningtracker.repository.DailyTaskRepository;
 import com.learningtracker.repository.StudyPlanRepository;
 import com.learningtracker.repository.TopicRepository;
-import com.learningtracker.repository.UserRepository;
 
 @Service
 public class AimService {
 
-	private final UserRepository userRepository;
+	private final AimAccess aimAccess;
 	private final AimRepository aimRepository;
 	private final StudyPlanRepository studyPlanRepository;
 	private final TopicRepository topicRepository;
@@ -43,13 +44,13 @@ public class AimService {
 	private final IPlanGenerator planGenerator;
 
 	public AimService(
-			UserRepository userRepository,
+			AimAccess aimAccess,
 			AimRepository aimRepository,
 			StudyPlanRepository studyPlanRepository,
 			TopicRepository topicRepository,
 			DailyTaskRepository dailyTaskRepository,
 			IPlanGenerator planGenerator) {
-		this.userRepository = userRepository;
+		this.aimAccess = aimAccess;
 		this.aimRepository = aimRepository;
 		this.studyPlanRepository = studyPlanRepository;
 		this.topicRepository = topicRepository;
@@ -59,7 +60,7 @@ public class AimService {
 
 	@Transactional
 	public AimCreatedResponse create(String email, CreateAimRequest request) {
-		User user = requireUser(email);
+		User user = aimAccess.requireUser(email);
 		LocalDate endDate = request.endDate() == null ? LocalDate.now().plusDays(14) : request.endDate();
 		int dailyMinutes = request.dailyMinutes() == null ? 20 : request.dailyMinutes();
 		StudyRules.validateAim(endDate, dailyMinutes, LocalDate.now());
@@ -69,7 +70,7 @@ public class AimService {
 
 	@Transactional(readOnly = true)
 	public List<ActiveAimResponse> list(String email) {
-		User user = requireUser(email);
+		User user = aimAccess.requireUser(email);
 		return aimRepository.findByUserIdOrderByCreatedAtAsc(user.getId()).stream()
 				.map(this::toActive)
 				.toList();
@@ -77,42 +78,34 @@ public class AimService {
 
 	@Transactional(readOnly = true)
 	public ActiveAimResponse active(String email) {
-		User user = requireUser(email);
+		User user = aimAccess.requireUser(email);
 		List<Aim> aims = aimRepository.findByUserIdAndStatusOrderByCreatedAtAsc(user.getId(), AimStatus.ACTIVE);
 		if (aims.isEmpty()) {
-			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No active aim");
+			throw new AppException(ErrorKind.NOT_FOUND, "No active aim");
 		}
 		return toActive(aims.get(aims.size() - 1));
 	}
 
 	@Transactional
-	public ActiveAimResponse update(String email, java.util.UUID aimId, UpdateAimRequest request) {
-		Aim aim = requireOwnedAim(email, aimId);
-		requireActive(aim);
-		StudyPlan plan = studyPlanRepository.findByAimId(aim.getId()).orElse(null);
-		if (plan != null && plan.getStatus() == PlanStatus.CONFIRMED) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "The plan is already confirmed");
-		}
+	public ActiveAimResponse update(String email, UUID aimId, UpdateAimRequest request) {
+		Aim aim = aimAccess.requireActiveOwned(email, aimId);
+		requireUnconfirmed(aim.getId());
 		StudyRules.validateAim(request.endDate(), request.dailyMinutes(), LocalDate.now());
 		aim.update(request.endDate(), request.dailyMinutes());
 		return toActive(aim);
 	}
 
 	@Transactional
-	public void archive(String email, java.util.UUID aimId) {
-		Aim aim = requireOwnedAim(email, aimId);
-		requireActive(aim);
+	public void archive(String email, UUID aimId) {
+		Aim aim = aimAccess.requireActiveOwned(email, aimId);
 		aim.archive();
 	}
 
 	@Transactional
-	public PlanResponse generatePlan(String email, java.util.UUID aimId) {
-		Aim aim = requireOwnedAim(email, aimId);
-		requireActive(aim);
+	public PlanResponse generatePlan(String email, UUID aimId) {
+		Aim aim = aimAccess.requireActiveOwned(email, aimId);
 		StudyPlan plan = studyPlanRepository.findByAimId(aim.getId()).orElseGet(() -> studyPlanRepository.save(new StudyPlan(aim.getId())));
-		if (plan.getStatus() == PlanStatus.CONFIRMED) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "The plan is already confirmed");
-		}
+		requireUnconfirmed(plan);
 		PlanFitter.FittedPlan fitted = PlanFitter.fit(planGenerator.generate(aim), aim, LocalDate.now());
 		replaceTopics(plan, fitted.topics().stream()
 				.map(topic -> new TopicRequest(topic.order(), topic.title(), topic.minutes()))
@@ -122,22 +115,16 @@ public class AimService {
 	}
 
 	@Transactional(readOnly = true)
-	public PlanResponse getPlan(String email, java.util.UUID aimId) {
-		Aim aim = requireOwnedAim(email, aimId);
-		StudyPlan plan = studyPlanRepository.findByAimId(aim.getId())
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Plan not generated yet"));
-		return toPlanResponse(plan);
+	public PlanResponse getPlan(String email, UUID aimId) {
+		Aim aim = aimAccess.requireOwned(email, aimId);
+		return toPlanResponse(aimAccess.requirePlan(aim.getId()));
 	}
 
 	@Transactional
-	public PlanResponse savePlan(String email, java.util.UUID aimId, PlanRequest request) {
-		Aim aim = requireOwnedAim(email, aimId);
-		requireActive(aim);
-		StudyPlan plan = studyPlanRepository.findByAimId(aim.getId())
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Plan not generated yet"));
-		if (plan.getStatus() == PlanStatus.CONFIRMED) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "The plan is already confirmed");
-		}
+	public PlanResponse savePlan(String email, UUID aimId, PlanRequest request) {
+		Aim aim = aimAccess.requireActiveOwned(email, aimId);
+		StudyPlan plan = aimAccess.requirePlan(aim.getId());
+		requireUnconfirmed(plan);
 		validateTopics(request.topics(), aim.getDailyMinutes());
 		replaceTopics(plan, request.topics());
 		plan.setOverflowTitles(null);
@@ -145,21 +132,17 @@ public class AimService {
 	}
 
 	@Transactional
-	public ActiveAimResponse confirmPlan(String email, java.util.UUID aimId, PlanRequest request) {
-		Aim aim = requireOwnedAim(email, aimId);
-		requireActive(aim);
-		StudyPlan plan = studyPlanRepository.findByAimId(aim.getId())
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Plan not generated yet"));
-		if (plan.getStatus() == PlanStatus.CONFIRMED) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "The plan is already confirmed");
-		}
+	public ActiveAimResponse confirmPlan(String email, UUID aimId, PlanRequest request) {
+		Aim aim = aimAccess.requireActiveOwned(email, aimId);
+		StudyPlan plan = aimAccess.requirePlan(aim.getId());
+		requireUnconfirmed(plan);
 		if (request != null && request.topics() != null) {
 			validateTopics(request.topics(), aim.getDailyMinutes());
 			replaceTopics(plan, request.topics());
 		}
 		List<Topic> topics = topicRepository.findByPlanIdOrderBySortOrderAsc(plan.getId());
 		if (topics.isEmpty()) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The plan must contain at least one topic");
+			throw new AppException(ErrorKind.BAD_REQUEST, "The plan must contain at least one topic");
 		}
 		plan.confirm();
 		Topic first = topics.get(0);
@@ -173,11 +156,15 @@ public class AimService {
 		return toActive(aim);
 	}
 
-	private ActiveAimResponse toActive(Aim aim) {
+	ActiveAimResponse toActive(Aim aim) {
 		StudyPlan plan = studyPlanRepository.findByAimId(aim.getId()).orElse(null);
-		TodayTaskResponse today = dailyTaskRepository.findByAimIdAndStatus(aim.getId(), "PENDING")
-				.or(() -> dailyTaskRepository.findFirstByAimIdAndStatusOrderByTaskDateDesc(aim.getId(), "DONE"))
-				.map(task -> new TodayTaskResponse(task.getTopicTitle(), task.getTaskText(), task.getMinutes(), task.getStatus()))
+		TodayTaskResponse today = dailyTaskRepository.findByAimIdAndStatus(aim.getId(), TaskStatus.PENDING)
+				.or(() -> dailyTaskRepository.findFirstByAimIdAndStatusOrderByTaskDateDesc(aim.getId(), TaskStatus.DONE))
+				.map(task -> new TodayTaskResponse(
+						task.getTopicTitle(),
+						task.getTaskText(),
+						task.getMinutes(),
+						task.getStatus().name()))
 				.orElse(null);
 		return new ActiveAimResponse(
 				aim.getId(),
@@ -189,15 +176,7 @@ public class AimService {
 				today);
 	}
 
-	private void replaceTopics(StudyPlan plan, List<TopicRequest> topics) {
-		topicRepository.deleteByPlanId(plan.getId());
-		topicRepository.flush();
-		for (TopicRequest topic : topics) {
-			topicRepository.save(new Topic(plan.getId(), topic.order(), topic.title().trim(), topic.minutes()));
-		}
-	}
-
-	private PlanResponse toPlanResponse(StudyPlan plan) {
+	PlanResponse toPlanResponse(StudyPlan plan) {
 		List<TopicResponse> topics = topicRepository.findByPlanIdOrderBySortOrderAsc(plan.getId()).stream()
 				.map(topic -> new TopicResponse(
 						topic.getId(),
@@ -209,6 +188,27 @@ public class AimService {
 		return new PlanResponse(plan.getStatus().name(), topics, readOverflow(plan.getOverflowTitles()));
 	}
 
+	private void requireUnconfirmed(UUID aimId) {
+		StudyPlan plan = studyPlanRepository.findByAimId(aimId).orElse(null);
+		if (plan != null) {
+			requireUnconfirmed(plan);
+		}
+	}
+
+	private void requireUnconfirmed(StudyPlan plan) {
+		if (plan.getStatus() == PlanStatus.CONFIRMED) {
+			throw new AppException(ErrorKind.CONFLICT, "The plan is already confirmed");
+		}
+	}
+
+	private void replaceTopics(StudyPlan plan, List<TopicRequest> topics) {
+		topicRepository.deleteByPlanId(plan.getId());
+		topicRepository.flush();
+		for (TopicRequest topic : topics) {
+			topicRepository.save(new Topic(plan.getId(), topic.order(), topic.title().trim(), topic.minutes()));
+		}
+	}
+
 	private void validateTopics(List<TopicRequest> topics, int dailyMinutes) {
 		if (topics == null) {
 			StudyRules.validatePlanTopics(0, List.of(), dailyMinutes);
@@ -218,23 +218,6 @@ public class AimService {
 				topics.size(),
 				topics.stream().map(TopicRequest::minutes).toList(),
 				dailyMinutes);
-	}
-
-	private Aim requireOwnedAim(String email, java.util.UUID aimId) {
-		User user = requireUser(email);
-		return aimRepository.findByIdAndUserId(aimId, user.getId())
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Aim not found"));
-	}
-
-	private void requireActive(Aim aim) {
-		if (aim.getStatus() != AimStatus.ACTIVE) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "Aim is archived");
-		}
-	}
-
-	private User requireUser(String email) {
-		return userRepository.findByEmail(email)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required"));
 	}
 
 	private String writeOverflow(List<String> overflow) {

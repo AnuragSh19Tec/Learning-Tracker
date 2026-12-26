@@ -1,64 +1,11 @@
-import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import {
-  archiveAim,
-  fetchAims,
-  fetchDashboard,
-  fetchMe,
-  rememberAim,
-  type ActiveAim,
-  type Dashboard,
-  type MeResponse,
-} from '../api'
+import { Link } from 'react-router-dom'
+import { rememberAim, type ActiveAim, type Dashboard } from '../api'
 import { copyText } from '../copyText'
 import { formatDate, formatStatus } from '../format'
-
-type GoalCard = {
-  aim: ActiveAim
-  dashboard: Dashboard | null
-}
+import { useDashboard } from '../hooks/useDashboard'
 
 export function DashboardPage() {
-  const navigate = useNavigate()
-  const [me, setMe] = useState<MeResponse | null>(null)
-  const [goals, setGoals] = useState<GoalCard[]>([])
-  const [loaded, setLoaded] = useState(false)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [copiedId, setCopiedId] = useState('')
-
-  async function loadGoals() {
-    const [account, aims] = await Promise.all([fetchMe(), fetchAims()])
-    const cards = await Promise.all(
-      aims.map(async (aim) => ({
-        aim,
-        dashboard: aim.planStatus === 'CONFIRMED' ? await fetchDashboard(aim.aimId) : null,
-      })),
-    )
-    setMe(account)
-    setGoals(cards)
-    setLoaded(true)
-  }
-
-  useEffect(() => {
-    loadGoals().catch(() => {
-      navigate('/login')
-    })
-  }, [navigate])
-
-  async function onArchive(aimId: string) {
-    setBusy(true)
-    setError('')
-    try {
-      await archiveAim(aimId)
-      await loadGoals()
-      window.dispatchEvent(new Event('learning-tracker:refresh-nav'))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not archive the goal')
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { me, goals, loaded, error, busy, copiedId, setCopiedId, setError, onArchive } = useDashboard()
 
   const active = goals.filter(({ aim }) => aim.status !== 'ARCHIVED')
   const past = goals.filter(({ aim }) => aim.status === 'ARCHIVED')
@@ -213,11 +160,6 @@ function GoalPanel({
             >
               Copy the line
             </button>
-            {dashboard.whatsappUrl && (
-              <a className="button-link" href={dashboard.whatsappUrl} target="_blank" rel="noreferrer">
-                Open WhatsApp
-              </a>
-            )}
             <Link className="button-link" to={`/aims/${aim.aimId}/share`} onClick={() => rememberAim(aim.aimId)}>
               Notes history
             </Link>

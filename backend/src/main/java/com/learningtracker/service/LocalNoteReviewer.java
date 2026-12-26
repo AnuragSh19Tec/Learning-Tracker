@@ -3,9 +3,10 @@ package com.learningtracker.service;
 import java.util.Locale;
 import java.util.Set;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
+
+import com.learningtracker.error.AppException;
+import com.learningtracker.error.ErrorKind;
 
 @Service
 public class LocalNoteReviewer implements INoteReviewer {
@@ -15,7 +16,7 @@ public class LocalNoteReviewer implements INoteReviewer {
 	@Override
 	public NoteReview review(String text) {
 		if (text == null || text.trim().isEmpty()) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The learning note cannot be empty");
+			throw new AppException(ErrorKind.BAD_REQUEST, "The learning note cannot be empty");
 		}
 		String trimmed = text.trim();
 		String[] words = trimmed.split("\\s+");

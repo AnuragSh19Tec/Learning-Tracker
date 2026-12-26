@@ -5,8 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+
+import com.learningtracker.error.AppException;
+import com.learningtracker.error.ErrorKind;
 
 class NoteRulesTest {
 
@@ -14,8 +15,8 @@ class NoteRulesTest {
 
 	@Test
 	void emptyNoteIsRejectedAndShortOrStockNotesAreVague() {
-		ResponseStatusException empty = assertThrows(ResponseStatusException.class, () -> reviewer.review("  "));
-		assertEquals(HttpStatus.BAD_REQUEST, empty.getStatusCode());
+		AppException empty = assertThrows(AppException.class, () -> reviewer.review("  "));
+		assertEquals(ErrorKind.BAD_REQUEST, empty.kind());
 
 		assertEquals("VAGUE", reviewer.review("done").result());
 		assertEquals("VAGUE", reviewer.review("revised").result());

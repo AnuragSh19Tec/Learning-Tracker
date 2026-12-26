@@ -57,6 +57,7 @@ Rules: the quiz stays locked until Finish. 60% or higher passes. Flagged questio
 
 | Method | Path | Auth | Body | Result |
 |---|---|---|---|---|
+| GET | `/api/dashboard` | Yes | | Active and past goals, each with dashboard history when the plan is confirmed |
 | GET | `/api/aims/{aimId}/dashboard` | Yes | | History, today’s card, latest score, progress line. Readable for archived confirmed aims |
 | GET | `/api/aims/{aimId}/calendar` | Yes | | Past days with advanced, repeated, or missed. Readable for archived confirmed aims |
 | PUT | `/api/aims/{aimId}/plan/remaining` | Yes | `topicIds` in the new order | Reordered remaining topics |
@@ -68,10 +69,10 @@ Rules: the unfinished topic stays next. Advanced topics and past calendar days s
 
 | Method | Path | Auth | Result |
 |---|---|---|---|
-| GET | `/api/aims/{aimId}/progress-share` | Yes | Topic, score, note sentence, progress line, WhatsApp URL |
+| GET | `/api/aims/{aimId}/progress-share` | Yes | Topic, score, note sentence, progress line |
 | GET | `/api/aims/{aimId}/notifications` | Yes | Recent reminder and progress notifications |
 
-The progress line contains the topic, the quiz score, and one note sentence. The WhatsApp URL is `https://wa.me/?text=<encoded_progress_line>`.
+The progress line contains the topic, the quiz score, and one note sentence.
 
 ## Optional Python AI service
 

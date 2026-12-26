@@ -1,23 +1,9 @@
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { fetchCalendar, type StudyDay } from '../api'
+import { Link } from 'react-router-dom'
 import { formatDate, formatStatus } from '../format'
+import { useCalendar } from '../hooks/useCalendar'
 
 export function CalendarPage() {
-  const { aimId } = useParams()
-  const [days, setDays] = useState<StudyDay[]>([])
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (!aimId) {
-      return
-    }
-    fetchCalendar(aimId)
-      .then((calendar) => setDays(calendar.days))
-      .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : 'Could not load the calendar')
-      })
-  }, [aimId])
+  const { days, error } = useCalendar()
 
   return (
     <main className="page">
