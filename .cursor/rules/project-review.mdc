@@ -1,0 +1,12 @@
+---
+description: Learning Tracker review. Use the project review skill. Do not require tests or coverage.
+alwaysApply: true
+---
+
+# Learning Tracker review
+
+When reviewing this repo, a PR, or local changes, follow `.cursor/skills/pr-review/SKILL.md`.
+
+- React talks only to Spring Boot. Scoring and AI keys stay on the backend.
+- Do not require automated tests, coverage percentages, or new test files.
+- Cite `file:line`. Do not invent findings.
